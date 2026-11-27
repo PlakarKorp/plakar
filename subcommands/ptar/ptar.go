@@ -174,7 +174,7 @@ func (cmd *Ptar) Parse(ctx *appcontext.AppContext, args []string) error {
 					peerSecret = key
 				} else {
 					for {
-						passphrase, err := utils.GetPassphrase("source repository")
+						passphrase, err := subcommands.GetPassphrase("source repository")
 						if err != nil {
 							fmt.Fprintf(os.Stderr, "%s\n", err)
 							continue
@@ -217,7 +217,7 @@ func (cmd *Ptar) Parse(ctx *appcontext.AppContext, args []string) error {
 			if ok {
 				passphrase = []byte(envPassphrase)
 			} else {
-				tmp, err := utils.GetPassphraseConfirm("repository", 0., 3)
+				tmp, err := subcommands.GetPassphraseConfirm("repository", 0., 3)
 				if err != nil {
 					return err
 				}

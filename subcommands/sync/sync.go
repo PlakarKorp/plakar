@@ -135,7 +135,7 @@ func (cmd *Sync) Parse(ctx *appcontext.AppContext, args []string) error {
 			}
 			peerSecret = key
 		} else if hasPassCmd {
-			passphrase, err := utils.GetPassphraseFromCommand(passCmd)
+			passphrase, err := subcommands.GetPassphraseFromCommand(passCmd)
 			if err != nil {
 				return fmt.Errorf("failed to read passphrase from command: %w", err)
 			}
@@ -149,7 +149,7 @@ func (cmd *Sync) Parse(ctx *appcontext.AppContext, args []string) error {
 			peerSecret = key
 		} else {
 			for {
-				passphrase, err := utils.GetPassphrase("destination store")
+				passphrase, err := subcommands.GetPassphrase("destination store")
 				if err != nil {
 					return fmt.Errorf("failed to read passphrase for destination store: %w", err)
 				}

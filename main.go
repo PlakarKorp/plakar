@@ -613,7 +613,7 @@ func getPassphraseFromEnv(ctx *appcontext.AppContext, params map[string]string) 
 
 	if cmd, ok := params["passphrase_cmd"]; ok {
 		delete(params, "passphrase_cmd")
-		return utils.GetPassphraseFromCommand(cmd)
+		return subcommands.GetPassphraseFromCommand(cmd)
 	}
 
 	if pass, ok := os.LookupEnv("PLAKAR_PASSPHRASE"); ok {
@@ -645,7 +645,7 @@ func setupEncryption(ctx *appcontext.AppContext, config *storage.Configuration) 
 
 	// fall back to prompting
 	for range 3 {
-		secret, err := utils.GetPassphrase("repository")
+		secret, err := subcommands.GetPassphrase("repository")
 		if err != nil {
 			return err
 		}

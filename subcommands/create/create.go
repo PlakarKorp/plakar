@@ -24,15 +24,14 @@ import (
 	"strings"
 
 	"github.com/PlakarKorp/kloset/compression"
+	"github.com/PlakarKorp/kloset/connectors/storage"
 	"github.com/PlakarKorp/kloset/encryption"
 	"github.com/PlakarKorp/kloset/hashing"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/resources"
-	"github.com/PlakarKorp/kloset/connectors/storage"
 	"github.com/PlakarKorp/kloset/versioning"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/subcommands"
-	"github.com/PlakarKorp/plakar/utils"
 	"github.com/spf13/cobra"
 )
 
@@ -74,7 +73,7 @@ func (cmd *Create) Parse(ctx *appcontext.AppContext, args []string) error {
 		var passphrase []byte
 
 		if ctx.KeyFromFile == "" {
-			tmp, err := utils.GetPassphraseConfirm("repository", minEntropBits, 3)
+			tmp, err := subcommands.GetPassphraseConfirm("repository", minEntropBits, 3)
 			if err != nil {
 				return err
 			}
