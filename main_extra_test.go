@@ -5,6 +5,7 @@ import (
 
 	"github.com/PlakarKorp/kloset/connectors/storage"
 	"github.com/PlakarKorp/kloset/encryption"
+	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,6 +51,5 @@ func TestSetupEncryption_KeyFromFileWrong(t *testing.T) {
 	// ...but unlock with the wrong one: setupEncryption fails with ErrCantUnlock.
 	ctx.KeyFromFile = "wrong"
 	err = setupEncryption(ctx, cfg)
-	require.ErrorIs(t, err, ErrCantUnlock)
+	require.ErrorIs(t, err, subcommands.ErrCantUnlock)
 }
-

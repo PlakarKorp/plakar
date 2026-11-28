@@ -245,15 +245,5 @@ func TestPkgLoadAndUnloadHook_EmptyManifestNoOp(t *testing.T) {
 	pkgunloadhook(&pkg.Manifest{}, &pkg.Package{})
 }
 
-// Sentinel: make sure ErrCantUnlock is the same wrapped error users see.
-func TestErrCantUnlockIsStable(t *testing.T) {
-	if ErrCantUnlock.Error() == "" {
-		t.Fatal("ErrCantUnlock should have a non-empty message")
-	}
-	if !strings.Contains(ErrCantUnlock.Error(), "unlock") {
-		t.Fatalf("ErrCantUnlock message should mention unlock, got %q", ErrCantUnlock.Error())
-	}
-}
-
 // Compile-time check: io.Writer used by listCmds matches *bytes.Buffer.
 var _ = os.Stdout // keep `os` import alive across refactors

@@ -23,7 +23,6 @@ import (
 	"github.com/PlakarKorp/kloset/encryption"
 	"github.com/PlakarKorp/kloset/logging"
 	"github.com/PlakarKorp/kloset/repository"
-	"github.com/PlakarKorp/kloset/versioning"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/cached"
 	"github.com/PlakarKorp/plakar/cookies"
@@ -78,8 +77,6 @@ import (
 	_ "github.com/PlakarKorp/integrations/stdio/importer"
 	_ "github.com/PlakarKorp/integrations/tar/importer"
 )
-
-var ErrCantUnlock = errors.New("failed to unlock repository")
 
 // currentUser falls back to the environment when the cgo-less lookup
 // fails, as it does for an LDAP account under cron (no /etc/passwd entry, no $USER).
@@ -438,42 +435,27 @@ func entryPoint() int {
 		}
 		repo = repository.Inexistent(ctx.GetInner(), store)
 	} else {
-		var serializedConfig []byte
-		store, serializedConfig, err = storage.Open(ctx.GetInner(), storeConfig)
-		if err != nil {
-			logger.Stderr("%s: failed to open the repository at %s: %s\n", progName(), storeConfig["location"], err)
-			logger.Stderr("To specify an alternative repository, please use \"plakar at <location> <command>\".")
-			return exitcodes.RepoNotFound
-		}
-
-		repoConfig, err := storage.NewConfigurationFromWrappedBytes(serializedConfig)
-		if err != nil {
-			logger.Stderr("%s: %s\n", progName(), err)
-			return 1
-		}
-
-		if repoConfig.Version != versioning.FromString(storage.VERSION) {
-			logger.Stderr("%s: incompatible repository version: %s != %s\n",
-				progName(), repoConfig.Version, storage.VERSION)
-			return exitcodes.RepoIncompatible
-		}
-
-		if err := utils.CheckPlaintext(storeConfig["location"], repoConfig.Encryption != nil); err != nil {
-			logger.Stderr("%s: %s\n", progName(), err)
-			return exitcodes.AuthFailure
-		}
-
-		if err := setupEncryption(ctx, repoConfig); err != nil {
-			logger.Stderr("%s: %s\n", progName(), err)
-			return exitcodes.AuthFailure
-		}
-
 		// Actual rebuild is always done by cached
-		repo, err = repository.NewNoRebuild(ctx.GetInner(), ctx.GetSecret(), store, serializedConfig, true)
+		var key []byte
+		repo, key, err = subcommands.OpenRepository(ctx, storeConfig, subcommands.OpenOptions{
+			Passphrase: ctx.KeyFromFile,
+			Prompt:     "repository",
+		})
 		if err != nil {
 			logger.Stderr("%s: %s\n", progName(), err)
+			switch {
+			case errors.Is(err, subcommands.ErrRepoNotFound):
+				logger.Stderr("To specify an alternative repository, please use \"plakar at <location> <command>\".")
+				return exitcodes.RepoNotFound
+			case errors.Is(err, subcommands.ErrRepoIncompatible):
+				return exitcodes.RepoIncompatible
+			case errors.Is(err, subcommands.ErrCantUnlock), errors.Is(err, utils.ErrPlaintext):
+				return exitcodes.AuthFailure
+			}
 			return 1
 		}
+		ctx.SetSecret(key)
+		store = repo.Store()
 	}
 	renderer.SetRepository(repo)
 
@@ -606,14 +588,8 @@ func getPassphraseFromEnv(ctx *appcontext.AppContext, params map[string]string) 
 		return ctx.KeyFromFile, nil
 	}
 
-	if pass, ok := params["passphrase"]; ok {
-		delete(params, "passphrase")
-		return pass, nil
-	}
-
-	if cmd, ok := params["passphrase_cmd"]; ok {
-		delete(params, "passphrase_cmd")
-		return subcommands.GetPassphraseFromCommand(cmd)
+	if pass, err := subcommands.ResolvePassphrase(params); err != nil || pass != "" {
+		return pass, err
 	}
 
 	if pass, ok := os.LookupEnv("PLAKAR_PASSPHRASE"); ok {
@@ -637,7 +613,7 @@ func setupEncryption(ctx *appcontext.AppContext, config *storage.Configuration) 
 		}
 
 		if !encryption.VerifyCanary(config.Encryption, key) {
-			return ErrCantUnlock
+			return subcommands.ErrCantUnlock
 		}
 		ctx.SetSecret(key)
 		return nil
@@ -661,7 +637,7 @@ func setupEncryption(ctx *appcontext.AppContext, config *storage.Configuration) 
 		}
 	}
 
-	return ErrCantUnlock
+	return subcommands.ErrCantUnlock
 }
 
 func listCmds(out io.Writer, prefix string) {

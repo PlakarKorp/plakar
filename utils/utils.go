@@ -284,10 +284,12 @@ func ValidateEmail(email string) (string, error) {
 	return mail.Address, nil
 }
 
+var ErrPlaintext = errors.New("refusing to open a plaintext repository without explicit consent")
+
 func CheckPlaintext(location string, encrypted bool) error {
 	_, ok := os.LookupEnv("PLAKAR_INSECURE_PLAINTEXT")
 	if !encrypted && !ok {
-		return fmt.Errorf("refusing to open a plaintext repository without explicit consent")
+		return ErrPlaintext
 	}
 
 	return nil

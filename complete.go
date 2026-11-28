@@ -15,6 +15,7 @@ import (
 	"github.com/PlakarKorp/kloset/logging"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/spf13/cobra"
 )
@@ -235,7 +236,7 @@ func completionUnlock(ctx *appcontext.AppContext, serialized []byte) error {
 
 	passphrase, err := getPassphraseFromEnv(ctx, ctx.StoreConfig)
 	if err != nil || passphrase == "" {
-		return ErrCantUnlock
+		return subcommands.ErrCantUnlock
 	}
 	ctx.KeyFromFile = passphrase
 	return setupEncryption(ctx, config)
