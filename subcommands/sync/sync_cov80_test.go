@@ -3,13 +3,14 @@ package sync
 import (
 	"testing"
 
+	"github.com/PlakarKorp/plakar/subcommands"
 	ptesting "github.com/PlakarKorp/plakar/testing"
 	"github.com/stretchr/testify/require"
 )
 
 // TestCov80SyncParseInvalidPassphrase configures an encrypted peer with the
 // wrong passphrase in the config. Parse derives the key and the canary
-// verification fails, so it must reject with "invalid passphrase". This drives
+// verification fails, so it must reject with ErrCantUnlock. This drives
 // the VerifyCanary failure branch of the "passphrase" path in Parse.
 func TestCov80SyncParseInvalidPassphrase(t *testing.T) {
 	peerPass := []byte("the-real-passphrase")
@@ -23,7 +24,7 @@ func TestCov80SyncParseInvalidPassphrase(t *testing.T) {
 
 	err := (&Sync{}).Parse(fixture.localCtx, []string{"to", "@peer"})
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "invalid passphrase")
+	require.ErrorIs(t, err, subcommands.ErrCantUnlock)
 }
 
 // TestCov80SyncParsePassphraseCmd configures an encrypted peer that supplies its
@@ -46,7 +47,7 @@ func TestCov80SyncParsePassphraseCmd(t *testing.T) {
 
 // TestCov80SyncParsePassphraseCmdInvalid drives the passphrase_cmd branch where
 // the command yields the wrong passphrase: the canary check fails and Parse
-// returns "invalid passphrase".
+// returns ErrCantUnlock.
 func TestCov80SyncParsePassphraseCmdInvalid(t *testing.T) {
 	peerPass := []byte("cmd-supplied-pass")
 	fixture := setupSync(t, nil, peerPass)
@@ -58,7 +59,7 @@ func TestCov80SyncParsePassphraseCmdInvalid(t *testing.T) {
 
 	err := (&Sync{}).Parse(fixture.localCtx, []string{"to", "@peer"})
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "invalid passphrase")
+	require.ErrorIs(t, err, subcommands.ErrCantUnlock)
 }
 
 // TestCov80SyncExecuteFromNoSnapshot drives Execute with direction "from"

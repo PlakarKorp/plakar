@@ -52,7 +52,7 @@ func GetPassphrase(prefix string) ([]byte, error) {
 	return readpassphrase(in, out, prefix+" passphrase: ")
 }
 
-func GetPassphraseFromCommand(cmd string) (string, error) {
+func getPassphraseFromCommand(cmd string) (string, error) {
 	var c *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":

@@ -31,7 +31,7 @@ func ResolvePassphrase(config map[string]string) (string, error) {
 		return pass, nil
 	}
 	if hasCmd {
-		return GetPassphraseFromCommand(cmd)
+		return getPassphraseFromCommand(cmd)
 	}
 	return "", nil
 }

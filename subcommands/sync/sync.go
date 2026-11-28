@@ -22,7 +22,6 @@ import (
 	"strconv"
 
 	"github.com/PlakarKorp/kloset/connectors/storage"
-	"github.com/PlakarKorp/kloset/encryption"
 	"github.com/PlakarKorp/kloset/locate"
 	"github.com/PlakarKorp/kloset/objects"
 	"github.com/PlakarKorp/kloset/repository"
@@ -31,7 +30,6 @@ import (
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/cached"
 	"github.com/PlakarKorp/plakar/subcommands"
-	"github.com/PlakarKorp/plakar/utils"
 	"github.com/spf13/cobra"
 )
 
@@ -103,76 +101,21 @@ func (cmd *Sync) Parse(ctx *appcontext.AppContext, args []string) error {
 		return fmt.Errorf("peer store: %w", err)
 	}
 
-	pass, hasPass := storeConfig["passphrase"]
-	delete(storeConfig, "passphrase")
-	passCmd, hasPassCmd := storeConfig["passphrase_cmd"]
-	delete(storeConfig, "passphrase_cmd")
-
-	peerStore, peerStoreSerializedConfig, err := storage.Open(ctx.GetInner(), storeConfig)
+	passphrase, err := subcommands.ResolvePassphrase(storeConfig)
 	if err != nil {
-		return err
-	}
-	defer peerStore.Close(ctx)
-
-	peerStoreConfig, err := storage.NewConfigurationFromWrappedBytes(peerStoreSerializedConfig)
-	if err != nil {
-		return err
-	}
-
-	if err := utils.CheckPlaintext(storeConfig["location"], peerStoreConfig.Encryption != nil); err != nil {
-		return err
-	}
-
-	var peerSecret []byte
-	if peerStoreConfig.Encryption != nil {
-		if hasPass {
-			key, err := encryption.DeriveKey(peerStoreConfig.Encryption.KDFParams, []byte(pass))
-			if err != nil {
-				return err
-			}
-			if !encryption.VerifyCanary(peerStoreConfig.Encryption, key) {
-				return fmt.Errorf("invalid passphrase")
-			}
-			peerSecret = key
-		} else if hasPassCmd {
-			passphrase, err := subcommands.GetPassphraseFromCommand(passCmd)
-			if err != nil {
-				return fmt.Errorf("failed to read passphrase from command: %w", err)
-			}
-			key, err := encryption.DeriveKey(peerStoreConfig.Encryption.KDFParams, []byte(passphrase))
-			if err != nil {
-				return err
-			}
-			if !encryption.VerifyCanary(peerStoreConfig.Encryption, key) {
-				return fmt.Errorf("invalid passphrase")
-			}
-			peerSecret = key
-		} else {
-			for {
-				passphrase, err := subcommands.GetPassphrase("destination store")
-				if err != nil {
-					return fmt.Errorf("failed to read passphrase for destination store: %w", err)
-				}
-
-				key, err := encryption.DeriveKey(peerStoreConfig.Encryption.KDFParams, passphrase)
-				if err != nil {
-					return err
-				}
-				if !encryption.VerifyCanary(peerStoreConfig.Encryption, key) {
-					return fmt.Errorf("invalid passphrase")
-				}
-				peerSecret = key
-				break
-			}
-		}
+		return fmt.Errorf("peer store: %w", err)
 	}
 
 	peerCtx := appcontext.NewAppContextFrom(ctx)
-	peerCtx.SetSecret(peerSecret)
-	_, err = repository.NewNoRebuild(peerCtx.GetInner(), peerCtx.GetSecret(), peerStore, peerStoreSerializedConfig, true)
+	peerRepo, peerSecret, err := subcommands.OpenRepository(peerCtx, storeConfig, subcommands.OpenOptions{
+		Passphrase: passphrase,
+		Prompt:     "destination store",
+	})
 	if err != nil {
-		return err
+		return fmt.Errorf("peer store: %w", err)
 	}
+	defer peerRepo.Store().Close(ctx)
+	defer peerRepo.Close()
 
 	cmd.RepositorySecret = ctx.GetSecret()
 	cmd.PeerRepositoryLocation = peerRepositoryPath

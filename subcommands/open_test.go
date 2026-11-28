@@ -38,8 +38,11 @@ func TestResolvePassphrase(t *testing.T) {
 		{name: "none", config: map[string]string{}},
 		{name: "passphrase", config: map[string]string{"passphrase": "p1"}, want: "p1"},
 		{name: "command", config: map[string]string{"passphrase_cmd": "echo p2"}, want: "p2"},
+		{name: "command without newline", config: map[string]string{"passphrase_cmd": "printf p2"}, want: "p2"},
 		{name: "passphrase wins", config: map[string]string{"passphrase": "p1", "passphrase_cmd": "echo p2"}, want: "p1"},
-		{name: "failing command", config: map[string]string{"passphrase_cmd": "false"}, wantErr: true},
+		{name: "command with no output", config: map[string]string{"passphrase_cmd": "true"}, wantErr: true},
+		{name: "command with two lines", config: map[string]string{"passphrase_cmd": "printf 'a\\nb\\n'"}, wantErr: true},
+		{name: "command exits non-zero", config: map[string]string{"passphrase_cmd": "echo oops; exit 3"}, wantErr: true},
 	}
 
 	for _, tt := range tests {
