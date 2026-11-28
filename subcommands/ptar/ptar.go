@@ -309,7 +309,8 @@ func (cmd *Ptar) Execute(ctx *appcontext.AppContext, _ *repository.Repository) (
 			defer peerStore.Close(ctx)
 
 			srcCtx := appcontext.NewAppContextFrom(ctx)
-			srcRepository, err := repository.New(srcCtx.GetInner(), cmd.SyncSecrets[i], peerStore, peerStoreSerializedConfig)
+			srcRepository, err := repository.NewRepository(srcCtx.GetInner(), cmd.SyncSecrets[i], peerStore,
+				peerStoreSerializedConfig, &repository.RepositoryOpts{DoRebuild: true, RWStateCache: true})
 			if err != nil {
 				return fmt.Errorf("could not open source repository %s: %s", syncTarget, err)
 			}

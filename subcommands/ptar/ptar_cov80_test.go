@@ -105,7 +105,7 @@ func TestCov80PtarParseEncryptedPeerWrongPassphrase(t *testing.T) {
 // TestCov80PtarSyncEncryptedPeerEndToEnd runs a full ptar archive build that
 // pulls a snapshot from an encrypted peer kloset (-k) configured with its
 // passphrase. This drives both Parse and Execute's encrypted synchronize path
-// (cmd.SyncSecrets is fed into repository.New for the source).
+// (cmd.SyncSecrets is fed into repository.NewRepository for the source).
 func TestCov80PtarSyncEncryptedPeerEndToEnd(t *testing.T) {
 	peerPass := []byte("peer-secret-pass")
 	srcRepo, _ := ptesting.GenerateRepository(t, nil, nil, &peerPass)

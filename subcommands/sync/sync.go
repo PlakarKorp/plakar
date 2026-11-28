@@ -158,7 +158,7 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 		}
 	}()
 
-	peerRepository, err := repository.NewNoRebuild(peerCtx.GetInner(), peerCtx.GetSecret(), peerStore, peerStoreSerializedConfig, true)
+	peerRepository, err := repository.NewRepository(peerCtx.GetInner(), peerCtx.GetSecret(), peerStore, peerStoreSerializedConfig, nil)
 	if err != nil {
 		return 1, fmt.Errorf("could not open peer repository %s: %w", cmd.PeerRepositoryLocation, err)
 	}
