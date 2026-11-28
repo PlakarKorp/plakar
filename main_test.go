@@ -92,17 +92,6 @@ func TestGetPassphraseFromEnv_NoSourcesReturnsEmpty(t *testing.T) {
 	}
 }
 
-// ---------- setupEncryption ----------
-
-func TestSetupEncryption_NilConfigIsNoOp(t *testing.T) {
-	ctx := newTestCtx(t)
-	cfg := &storage.Configuration{Encryption: nil}
-
-	if err := setupEncryption(ctx, cfg); err != nil {
-		t.Fatalf("err = %v, want nil", err)
-	}
-}
-
 // ---------- checkUpdate ----------
 
 func TestCheckUpdate_DisabledByEnvIsSilent(t *testing.T) {

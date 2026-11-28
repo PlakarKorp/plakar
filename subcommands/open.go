@@ -113,7 +113,7 @@ func unlock(config *storage.Configuration, opts OpenOptions) ([]byte, error) {
 	}
 
 	for range 3 {
-		secret, err := GetPassphrase(opts.Prompt)
+		secret, err := getPassphrase(opts.Prompt)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrCantUnlock, err)
 		}

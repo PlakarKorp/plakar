@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -52,6 +53,45 @@ func TestCompleteSnapshotsWithoutRepository(t *testing.T) {
 	out, directive := completeSnapshots(&cobra.Command{}, nil, "")
 	require.Empty(t, out)
 	require.Equal(t, cobra.ShellCompDirectiveNoFileComp, directive)
+}
+
+// Completion unlocks only from PLAKAR_PASSPHRASE and never prompts: anything
+// else leaves an encrypted repository offering nothing.
+func TestCompletionRepositoryUnlock(t *testing.T) {
+	const passphrase = "aZeRtY123456$#@!@"
+
+	tests := []struct {
+		name       string
+		passphrase string
+		wantErr    error
+	}{
+		{name: "right passphrase", passphrase: passphrase},
+		{name: "wrong passphrase", passphrase: "wrong", wantErr: subcommands.ErrCantUnlock},
+		{name: "no passphrase", wantErr: subcommands.ErrCantUnlock},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repoDir := filepath.Join(t.TempDir(), "repo")
+			keyfile := filepath.Join(t.TempDir(), "key")
+			require.NoError(t, os.WriteFile(keyfile, []byte(passphrase+"\n"), 0600))
+
+			status, _, stderr := runEntryPoint(t, "-keyfile", keyfile, "at", repoDir, "create")
+			require.Equalf(t, 0, status, "create stderr: %s", stderr)
+
+			os.Args = []string{"plakar", "at", repoDir, "ls"}
+			t.Setenv("PLAKAR_PASSPHRASE", tt.passphrase)
+
+			_, repo, closer, err := completionRepository()
+			defer closer()
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, repo)
+		})
+	}
 }
 
 func TestCompletionRepositoryPathPrefersAt(t *testing.T) {

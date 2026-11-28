@@ -39,7 +39,7 @@ func readpassphrase(in, out *os.File, prefix string) ([]byte, error) {
 	return passphrase, nil
 }
 
-func GetPassphrase(prefix string) ([]byte, error) {
+func getPassphrase(prefix string) ([]byte, error) {
 	var in, out = os.Stdin, os.Stderr
 
 	// use the tty for I/O if possible

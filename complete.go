@@ -10,7 +10,6 @@ import (
 
 	"github.com/PlakarKorp/kloset/caching"
 	"github.com/PlakarKorp/kloset/caching/pebble"
-	"github.com/PlakarKorp/kloset/connectors/storage"
 	"github.com/PlakarKorp/kloset/locate"
 	"github.com/PlakarKorp/kloset/logging"
 	"github.com/PlakarKorp/kloset/repository"
@@ -197,49 +196,22 @@ func completionRepository() (*appcontext.AppContext, *repository.Repository, fun
 		return nil, nil, nop, err
 	}
 
-	store, serialized, err := storage.Open(ctx.GetInner(), storeConfig)
+	// don't prompt in completion; worst case we just don't complete anything.
+	repo, key, err := subcommands.OpenRepository(ctx, storeConfig, subcommands.OpenOptions{
+		Passphrase: os.Getenv("PLAKAR_PASSPHRASE"),
+		Repository: &repository.RepositoryOpts{DoRebuild: true, RWStateCache: true},
+	})
 	if err != nil {
 		return nil, nil, nop, err
 	}
+	ctx.SetSecret(key)
 
-	closer := func() {
-		store.Close(ctx)
+	return ctx, repo, func() {
+		repo.Close()
+		repo.Store().Close(ctx)
 		ctx.GetCache().Close()
 		ctx.Close()
-	}
-
-	if err := completionUnlock(ctx, serialized); err != nil {
-		closer()
-		return nil, nil, func() {}, err
-	}
-
-	repo, err := repository.New(ctx.GetInner(), ctx.GetSecret(), store, serialized)
-	if err != nil {
-		closer()
-		return nil, nil, func() {}, err
-	}
-
-	return ctx, repo, func() { repo.Close(); closer() }, nil
-}
-
-// completionUnlock only handles the repositories we can open without asking
-// anything: prompting for a passphrase while the user is holding TAB is not an
-// option, so an encrypted repository simply offers nothing.
-func completionUnlock(ctx *appcontext.AppContext, serialized []byte) error {
-	config, err := storage.NewConfigurationFromWrappedBytes(serialized)
-	if err != nil {
-		return err
-	}
-	if config.Encryption == nil {
-		return nil
-	}
-
-	passphrase, err := getPassphraseFromEnv(ctx, ctx.StoreConfig)
-	if err != nil || passphrase == "" {
-		return subcommands.ErrCantUnlock
-	}
-	ctx.KeyFromFile = passphrase
-	return setupEncryption(ctx, config)
+	}, nil
 }
 
 // completionRepositoryPath resolves the repository the way entryPoint does,

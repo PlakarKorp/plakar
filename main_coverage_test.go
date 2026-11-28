@@ -184,9 +184,8 @@ func TestEntryPoint_CreateThenInfo(t *testing.T) {
 	_, err := os.Stat(repoDir)
 	require.NoError(t, err)
 
-	// Now run `info` against it: this exercises storage.Open,
-	// setupEncryption (nil path on a plaintext repo),
-	// repository.NewNoRebuild, cached.RebuildStateFromStore and
+	// Now run `info` against it: this exercises OpenRepository on a
+	// plaintext repo, cached.RebuildStateFromStore and
 	// task.RunCommand.
 	status, stdout, stderr := runEntryPoint(t, "at", repoDir, "info")
 	require.Equalf(t, 0, status, "info stderr: %s", stderr)
@@ -212,7 +211,7 @@ func TestEntryPoint_AtMissingCommand(t *testing.T) {
 // ---------- entryPoint: keyfile + plaintext repo unlock (nil secret) ----------
 
 func TestEntryPoint_KeyfileWithPlaintextRepo(t *testing.T) {
-	// A keyfile is supplied but the repo is plaintext: setupEncryption sees a
+	// A keyfile is supplied but the repo is plaintext: OpenRepository sees a
 	// nil Encryption config and the keyfile secret is simply ignored.
 	repoDir := filepath.Join(t.TempDir(), "repo")
 	t.Setenv(plaintextEnv, "1") // the repository below is plaintext

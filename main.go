@@ -20,7 +20,6 @@ import (
 	"github.com/PlakarKorp/kloset/caching"
 	"github.com/PlakarKorp/kloset/caching/pebble"
 	"github.com/PlakarKorp/kloset/connectors/storage"
-	"github.com/PlakarKorp/kloset/encryption"
 	"github.com/PlakarKorp/kloset/logging"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/appcontext"
@@ -597,47 +596,6 @@ func getPassphraseFromEnv(ctx *appcontext.AppContext, params map[string]string) 
 	}
 
 	return "", nil
-}
-
-func setupEncryption(ctx *appcontext.AppContext, config *storage.Configuration) error {
-	if config.Encryption == nil {
-		return nil
-	}
-
-	if ctx.KeyFromFile != "" {
-		secret := []byte(ctx.KeyFromFile)
-		key, err := encryption.DeriveKey(config.Encryption.KDFParams,
-			secret)
-		if err != nil {
-			return err
-		}
-
-		if !encryption.VerifyCanary(config.Encryption, key) {
-			return subcommands.ErrCantUnlock
-		}
-		ctx.SetSecret(key)
-		return nil
-	}
-
-	// fall back to prompting
-	for range 3 {
-		secret, err := subcommands.GetPassphrase("repository")
-		if err != nil {
-			return err
-		}
-
-		key, err := encryption.DeriveKey(config.Encryption.KDFParams,
-			secret)
-		if err != nil {
-			return err
-		}
-		if encryption.VerifyCanary(config.Encryption, key) {
-			ctx.SetSecret(key)
-			return nil
-		}
-	}
-
-	return subcommands.ErrCantUnlock
 }
 
 func listCmds(out io.Writer, prefix string) {
