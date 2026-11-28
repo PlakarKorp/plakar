@@ -3,11 +3,13 @@ package ptar
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	_ "github.com/PlakarKorp/integrations/fs/importer"
 	_ "github.com/PlakarKorp/integrations/ptar/storage"
 	"github.com/PlakarKorp/plakar/config"
+	"github.com/PlakarKorp/plakar/subcommands"
 	ptesting "github.com/PlakarKorp/plakar/testing"
 	"github.com/stretchr/testify/require"
 )
@@ -37,29 +39,47 @@ func TestCov80PtarParseUnknownPeerInConfig(t *testing.T) {
 // check, and record the derived secret in cmd.SyncSecrets.
 func TestCov80PtarParseEncryptedPeerConfigPassphrase(t *testing.T) {
 	peerPass := []byte("peer-secret-pass")
-	srcRepo, _ := ptesting.GenerateRepository(t, nil, nil, &peerPass)
 
-	_, ctx := ptesting.GenerateRepositoryWithoutConfig(t, nil, nil, nil)
-	ctx.Config = config.NewConfig()
-	ctx.Config.Repositories["peer"] = map[string]string{
-		"location":   srcRepo.Root(),
-		"passphrase": string(peerPass),
+	tests := []struct {
+		name string
+		key  string
+		val  string
+	}{
+		{name: "passphrase", key: "passphrase", val: string(peerPass)},
+		{name: "passphrase_cmd", key: "passphrase_cmd", val: "echo " + string(peerPass)},
 	}
-	tmpDir := t.TempDir()
 
-	cmd := &Ptar{}
-	require.NoError(t, cmd.Parse(ctx, []string{
-		"-plaintext",
-		"-o", filepath.Join(tmpDir, "a.ptar"),
-		"-k", "@peer",
-	}))
-	require.Len(t, cmd.SyncSecrets, 1)
-	require.NotEmpty(t, cmd.SyncSecrets[0])
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.key == "passphrase_cmd" && runtime.GOOS == "windows" {
+				t.Skip("uses /bin/sh syntax")
+			}
+
+			srcRepo, _ := ptesting.GenerateRepository(t, nil, nil, &peerPass)
+
+			_, ctx := ptesting.GenerateRepositoryWithoutConfig(t, nil, nil, nil)
+			ctx.Config = config.NewConfig()
+			ctx.Config.Repositories["peer"] = map[string]string{
+				"location": srcRepo.Root(),
+				tt.key:     tt.val,
+			}
+			tmpDir := t.TempDir()
+
+			cmd := &Ptar{}
+			require.NoError(t, cmd.Parse(ctx, []string{
+				"-plaintext",
+				"-o", filepath.Join(tmpDir, "a.ptar"),
+				"-k", "@peer",
+			}))
+			require.Len(t, cmd.SyncSecrets, 1)
+			require.NotEmpty(t, cmd.SyncSecrets[0])
+		})
+	}
 }
 
 // TestCov80PtarParseEncryptedPeerWrongPassphrase drives the VerifyCanary failure
 // branch of the encrypted-peer path: the config supplies the wrong passphrase
-// so Parse must reject with "invalid passphrase".
+// so Parse must reject with ErrCantUnlock.
 func TestCov80PtarParseEncryptedPeerWrongPassphrase(t *testing.T) {
 	peerPass := []byte("peer-secret-pass")
 	srcRepo, _ := ptesting.GenerateRepository(t, nil, nil, &peerPass)
@@ -79,7 +99,7 @@ func TestCov80PtarParseEncryptedPeerWrongPassphrase(t *testing.T) {
 		"-k", "@peer",
 	})
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "invalid passphrase")
+	require.ErrorIs(t, err, subcommands.ErrCantUnlock)
 }
 
 // TestCov80PtarSyncEncryptedPeerEndToEnd runs a full ptar archive build that

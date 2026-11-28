@@ -140,64 +140,27 @@ func (cmd *Ptar) Parse(ctx *appcontext.AppContext, args []string) error {
 
 	for _, syncTarget := range cmd.SyncTargets {
 		if err := func() error { // using a lambda to run the deferred close at each loop iteration
-			var peerSecret []byte
-
 			storeConfig, err := ctx.Config.GetRepository(syncTarget)
 			if err != nil {
 				return fmt.Errorf("peer repository: %w", err)
 			}
 
-			peerStore, peerStoreSerializedConfig, err := storage.Open(ctx.GetInner(), storeConfig)
+			passphrase, err := subcommands.ResolvePassphrase(storeConfig)
 			if err != nil {
-				return err
-			}
-			defer peerStore.Close(ctx)
-
-			peerStoreConfig, err := storage.NewConfigurationFromWrappedBytes(peerStoreSerializedConfig)
-			if err != nil {
-				return err
-			}
-
-			if err := utils.CheckPlaintext(storeConfig["location"], peerStoreConfig.Encryption != nil); err != nil {
-				return err
-			}
-
-			if peerStoreConfig.Encryption != nil {
-				if pass, ok := storeConfig["passphrase"]; ok {
-					key, err := encryption.DeriveKey(peerStoreConfig.Encryption.KDFParams, []byte(pass))
-					if err != nil {
-						return err
-					}
-					if !encryption.VerifyCanary(peerStoreConfig.Encryption, key) {
-						return fmt.Errorf("invalid passphrase")
-					}
-					peerSecret = key
-				} else {
-					for {
-						passphrase, err := subcommands.GetPassphrase("source repository")
-						if err != nil {
-							fmt.Fprintf(os.Stderr, "%s\n", err)
-							continue
-						}
-
-						key, err := encryption.DeriveKey(peerStoreConfig.Encryption.KDFParams, passphrase)
-						if err != nil {
-							return err
-						}
-						if !encryption.VerifyCanary(peerStoreConfig.Encryption, key) {
-							return fmt.Errorf("invalid passphrase")
-						}
-						peerSecret = key
-						break
-					}
-				}
+				return fmt.Errorf("peer repository: %w", err)
 			}
 
 			peerCtx := appcontext.NewAppContextFrom(ctx)
-			_, err = repository.NewNoRebuild(peerCtx.GetInner(), peerSecret, peerStore, peerStoreSerializedConfig, true)
+			peerRepo, peerSecret, err := subcommands.OpenRepository(peerCtx, storeConfig, subcommands.OpenOptions{
+				Passphrase: passphrase,
+				Prompt:     "source repository",
+			})
 			if err != nil {
-				return err
+				return fmt.Errorf("peer repository: %w", err)
 			}
+			defer peerRepo.Store().Close(ctx)
+			defer peerRepo.Close()
+
 			cmd.SyncSecrets = append(cmd.SyncSecrets, peerSecret)
 			return nil
 		}(); err != nil {
