@@ -299,6 +299,9 @@ func (cmd *Ptar) Execute(ctx *appcontext.AppContext, _ *repository.Repository) (
 				return fmt.Errorf("source repository: %w", err)
 			}
 
+			delete(storeConfig, "passphrase")
+			delete(storeConfig, "passphrase_cmd")
+
 			peerStore, peerStoreSerializedConfig, err := storage.Open(ctx.GetInner(), storeConfig)
 			if err != nil {
 				return fmt.Errorf("could not open source store %s: %s", syncTarget, err)
