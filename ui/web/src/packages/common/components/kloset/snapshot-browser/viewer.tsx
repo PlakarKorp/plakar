@@ -32,6 +32,10 @@ type ViewerVariant = "panel" | "stage";
 
 const WARNING_SIZE = Size(50_000_000);
 const MAX_SIZE = Size(100_000_000);
+// An email is parsed in JavaScript and takes 4 to 5 times its size in
+// memory, where the browser renders the other types from the URL.
+const EMAIL_WARNING_SIZE = Size(20_000_000);
+const EMAIL_MAX_SIZE = Size(50_000_000);
 
 type ViewerProps = {
   variant: ViewerVariant;
@@ -60,6 +64,9 @@ export function Viewer({
 }: ViewerProps) {
   const type = ContentType(contentType);
   const isStreamed = type.resolved === "video" || type.resolved === "audio";
+  const isEmail = type.resolved === "email";
+  const warningSize = isEmail ? EMAIL_WARNING_SIZE : WARNING_SIZE;
+  const maxSize = isEmail ? EMAIL_MAX_SIZE : MAX_SIZE;
   const [isLargeConfirmed, setLargeConfirmed] = useState(false);
   const [isUnreadable, setUnreadable] = useState(false);
   const onError = () => setUnreadable(true);
@@ -75,16 +82,16 @@ export function Viewer({
     </ViewerNotice>
   );
 
-  if (!isStreamed && size && size.Value >= MAX_SIZE.Value) {
+  if (!isStreamed && size && size.Value >= maxSize.Value) {
     return notice(
       "This file is too large to preview",
-      `It is ${size.Pretty}, over the ${MAX_SIZE.Pretty} preview limit.`
+      `It is ${size.Pretty}, over the ${maxSize.Pretty} preview limit.`
     );
   }
   if (
     !isStreamed &&
     size &&
-    size.Value >= WARNING_SIZE.Value &&
+    size.Value >= warningSize.Value &&
     !isLargeConfirmed
   ) {
     return notice(
