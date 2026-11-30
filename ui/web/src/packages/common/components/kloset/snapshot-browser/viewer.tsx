@@ -37,9 +37,15 @@ const MAX_SIZE = Size(100_000_000);
 const EMAIL_WARNING_SIZE = Size(20_000_000);
 const EMAIL_MAX_SIZE = Size(50_000_000);
 
+// The large files the user chose to preview, so the panel and the lightbox
+// do not ask again for the same file.
+const previewedLarge = new Set<string>();
+
 type ViewerProps = {
   variant: ViewerVariant;
   name: string;
+  // Identifies the file across the panel and the lightbox.
+  fileKey?: string;
   contentType: string;
   size?: ReturnType<typeof Size>;
   getUrl: (params?: ReadFileParams) => string;
@@ -53,6 +59,7 @@ type ViewerProps = {
 export function Viewer({
   variant,
   name,
+  fileKey,
   contentType,
   size,
   getUrl,
@@ -67,7 +74,9 @@ export function Viewer({
   const isEmail = type.resolved === "email";
   const warningSize = isEmail ? EMAIL_WARNING_SIZE : WARNING_SIZE;
   const maxSize = isEmail ? EMAIL_MAX_SIZE : MAX_SIZE;
-  const [isLargeConfirmed, setLargeConfirmed] = useState(false);
+  const [isLargeConfirmed, setLargeConfirmed] = useState(
+    () => !!fileKey && previewedLarge.has(fileKey)
+  );
   const [isUnreadable, setUnreadable] = useState(false);
   const onError = () => setUnreadable(true);
 
@@ -97,7 +106,13 @@ export function Viewer({
     return notice(
       "This file is large",
       `It is ${size.Pretty} and may take a while to load.`,
-      <Button variant="secondary" onPress={() => setLargeConfirmed(true)}>
+      <Button
+        variant="secondary"
+        onPress={() => {
+          if (fileKey) previewedLarge.add(fileKey);
+          setLargeConfirmed(true);
+        }}
+      >
         Preview anyway
       </Button>
     );
@@ -262,7 +277,7 @@ export function EntryViewer({
   onEnded,
 }: EntryViewerProps) {
   const { preview } = usePreview();
-  const { api } = useKlosetAPI();
+  const { api, repository } = useKlosetAPI();
   const isRegular = entry.file_info.mode.isRegular();
   const { getUrl, isColdStorage, error } = useEntryURL({
     snapshot: snapshot.identifier.Value,
@@ -325,11 +340,13 @@ export function EntryViewer({
       <Spinner />
     );
   }
+  const fileKey = `${repository}:${snapshot.identifier.Value}:${source}:${entry.path}`;
   return (
     <Viewer
-      key={entry.path}
+      key={fileKey}
       variant={variant}
       name={entry.file_info.name}
+      fileKey={fileKey}
       contentType={entry.contentType}
       size={entry.file_info.size}
       getUrl={getUrl}
