@@ -15,6 +15,7 @@ import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
 
 import { Size } from "@plakar-ui/common/api/enrich";
+import { readSnapshotFile } from "@plakar-ui/common/api/kloset";
 import { triggerBlobDownload } from "@plakar-ui/common/utils";
 
 import {
@@ -47,13 +48,8 @@ export function EmailViewer({
 }: EmailViewerProps) {
   const { data: email, isError } = useQuery({
     queryKey: ["email", url],
-    queryFn: async () => {
-      const res = await fetch(url);
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      return parseEmail(await res.arrayBuffer());
-    },
+    queryFn: async ({ signal }) =>
+      parseEmail(await readSnapshotFile(url, signal)),
     staleTime: Infinity,
     // A parse error fails again, so retrying only downloads the file again.
     retry: false,

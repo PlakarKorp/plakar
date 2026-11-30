@@ -81,15 +81,68 @@ function inlineParts(html: string, parts: Attachment[]) {
   return { html: inlined, used: new Set(urls.keys()) };
 }
 
-const REMOTE_CONTENT = new RegExp(
-  [
-    String.raw`\b(?:src|srcset|background|poster)\s*=\s*["']?\s*(?:https?:)?//`,
-    String.raw`url\(\s*["']?\s*(?:https?:)?//`,
-    String.raw`@import\s+["']\s*(?:https?:)?//`,
-    String.raw`<(?:link|image|use)\b[^>]*\bhref\s*=\s*["']?\s*(?:https?:)?//`,
-  ].join("|"),
-  "i"
-);
+const ABSOLUTE_REMOTE = /^(?:https?:)?\/\//i;
+const HAS_SCHEME_OR_FRAGMENT = /^(?:[a-z][a-z0-9+.-]*:|#)/i;
+const CSS_URL = /url\(\s*(["']?)(.*?)\1\s*\)/gi;
+const CSS_STRING = /(["'])(.*?)\1/g;
+
+// The URLs of a style: url(…), and the plain strings that image-set(…) and
+// @import take. A plain string counts only when absolute: it may be a font
+// name.
+function cssUrls(css: string) {
+  return [
+    ...Array.from(css.matchAll(CSS_URL), (match) => match[2]),
+    ...Array.from(css.matchAll(CSS_STRING), (match) => match[2]).filter(
+      (value) => ABSOLUTE_REMOTE.test(value.trim())
+    ),
+  ];
+}
+
+// Tells whether the body loads anything from the network once remote content
+// is allowed. It reads the parsed document rather than the markup, so values
+// come entity-decoded: url(&quot;https://…&quot;) as Outlook writes it counts.
+function hasRemoteContent(html: string) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const base = doc.querySelector("base[href]")?.getAttribute("href")?.trim();
+  const remoteBase = !!base && ABSOLUTE_REMOTE.test(base);
+
+  const isRemote = (url: string) => {
+    const value = url.trim();
+    if (ABSOLUTE_REMOTE.test(value)) {
+      return true;
+    }
+    // A relative URL resolves against the <base href> of the message.
+    return remoteBase && value !== "" && !HAS_SCHEME_OR_FRAGMENT.test(value);
+  };
+
+  const urls: string[] = [];
+  for (const element of doc.querySelectorAll("*")) {
+    for (const name of ["src", "background", "poster"]) {
+      const value = element.getAttribute(name);
+      if (value) urls.push(value);
+    }
+    const srcset = element.getAttribute("srcset");
+    if (srcset) {
+      urls.push(
+        ...srcset
+          .split(",")
+          .map((candidate) => candidate.trim().split(/\s+/)[0])
+      );
+    }
+    if (["link", "image", "use"].includes(element.localName)) {
+      for (const name of ["href", "xlink:href"]) {
+        const value = element.getAttribute(name);
+        if (value) urls.push(value);
+      }
+    }
+    const style = element.getAttribute("style");
+    if (style) urls.push(...cssUrls(style));
+  }
+  for (const style of doc.querySelectorAll("style")) {
+    urls.push(...cssUrls(style.textContent ?? ""));
+  }
+  return urls.some(isRemote);
+}
 
 export async function parseEmail(bytes: ArrayBuffer): Promise<ParsedEmail> {
   // Loaded on the first email opened, not with the explorer.
@@ -108,7 +161,7 @@ export async function parseEmail(bytes: ArrayBuffer): Promise<ParsedEmail> {
     date: date && !isNaN(date.getTime()) ? date : undefined,
     messageId: email.messageId,
     html,
-    hasRemoteContent: !!html && REMOTE_CONTENT.test(html),
+    hasRemoteContent: !!html && hasRemoteContent(html),
     text: email.text?.trim() ? email.text : undefined,
     attachments: email.attachments
       .filter((part) => !used.has(part))
