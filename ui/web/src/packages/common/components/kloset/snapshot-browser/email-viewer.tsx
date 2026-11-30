@@ -25,7 +25,7 @@ import {
   parseEmail,
   ParsedEmail,
 } from "./email-message";
-import type { ExchangeItem } from "./exchange-item";
+import type { ExchangeItem, ParsedContact } from "./exchange-item";
 
 type EmailViewerProps = {
   variant: "panel" | "stage";
@@ -51,6 +51,19 @@ async function parseItem(
     return parseExchangeItem(bytes);
   }
   return { kind: "email", email: await parseEmail(bytes, name) };
+}
+
+function OpenInViewerButton({ onExpand }: { onExpand: () => void }) {
+  return (
+    <Button
+      size="xs"
+      variant="tertiary"
+      leftIcon="arrow-up-right"
+      onPress={onExpand}
+    >
+      Open in viewer
+    </Button>
+  );
 }
 
 export function EmailViewer({
@@ -79,6 +92,15 @@ export function EmailViewer({
   if (!item) {
     return <Spinner />;
   }
+  if (item.kind === "contact") {
+    return (
+      <ContactCard
+        variant={variant}
+        contact={item.contact}
+        onExpand={onExpand}
+      />
+    );
+  }
   // Keyed so that the view and "Load images" reset on the next message.
   return (
     <EmailMessage
@@ -87,6 +109,56 @@ export function EmailViewer({
       email={item.email}
       onExpand={onExpand}
     />
+  );
+}
+
+function ContactCard({
+  variant,
+  contact,
+  onExpand,
+}: {
+  variant: EmailViewerProps["variant"];
+  contact: ParsedContact;
+  onExpand?: () => void;
+}) {
+  const isStage = variant === "stage";
+  const name = contact.name || "(no name)";
+  return (
+    <div
+      className={clsx(
+        "flex min-h-0 flex-1 flex-col overflow-auto",
+        isStage ? "gap-4 p-6" : "gap-3 p-4"
+      )}
+    >
+      <header className="flex flex-wrap items-center gap-3">
+        <Avatar text={name} size={isStage ? "md" : "sm"} />
+        <Typography
+          variant="heading"
+          size={isStage ? "lg" : "md"}
+          weight="semibold"
+          className="min-w-0 flex-1 break-words"
+        >
+          {name}
+        </Typography>
+        {!isStage && onExpand && <OpenInViewerButton onExpand={onExpand} />}
+      </header>
+      {contact.fields.length > 0 && (
+        <DescriptionList direction="row" singleColumn size="xs">
+          {contact.fields.map((field, i) => (
+            <DescriptionList.Item
+              key={i}
+              title={field.label}
+              description={field.value}
+            />
+          ))}
+        </DescriptionList>
+      )}
+      {contact.notes && (
+        <pre className="border-secondary rounded-md border p-4 text-xs whitespace-pre-wrap">
+          {contact.notes}
+        </pre>
+      )}
+    </div>
   );
 }
 
@@ -189,16 +261,7 @@ function EmailHeader({
             Flagged
           </Tag>
         )}
-        {!isStage && onExpand && (
-          <Button
-            size="xs"
-            variant="tertiary"
-            leftIcon="arrow-up-right"
-            onPress={onExpand}
-          >
-            Open in viewer
-          </Button>
-        )}
+        {!isStage && onExpand && <OpenInViewerButton onExpand={onExpand} />}
       </div>
       <div className="flex min-w-0 items-center gap-3">
         <Avatar text={sender} size={isStage ? "md" : "sm"} />

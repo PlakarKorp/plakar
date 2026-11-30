@@ -10,9 +10,18 @@ import {
   type Properties,
 } from "./fast-transfer";
 
-export type ExchangeItem = { kind: "email"; email: ParsedEmail };
+export type ParsedContact = {
+  name: string;
+  fields: { label: string; value: string }[];
+  notes?: string;
+};
+
+export type ExchangeItem =
+  | { kind: "email"; email: ParsedEmail }
+  | { kind: "contact"; contact: ParsedContact };
 
 // MAPI property ids (MS-OXPROPS).
+const MESSAGE_CLASS = 0x001a;
 const SUBJECT = 0x0037;
 const CLIENT_SUBMIT_TIME = 0x0039;
 const SENDER_NAME = 0x0c1a;
@@ -36,6 +45,11 @@ const ATTACH_FILENAME = 0x3704;
 const ATTACH_LONG_FILENAME = 0x3707;
 const ATTACH_MIME_TYPE = 0x370e;
 const ATTACH_CONTENT_ID = 0x3712;
+const BUSINESS_PHONE = 0x3a08;
+const HOME_PHONE = 0x3a09;
+const COMPANY = 0x3a16;
+const JOB_TITLE = 0x3a17;
+const MOBILE_PHONE = 0x3a1c;
 
 const MESSAGE_READ = 0x1;
 const FLAGGED = 2;
@@ -43,7 +57,13 @@ const TO = 1;
 const CC = 2;
 
 // Named properties: property set GUID as stored, then the lid.
+const ADDRESS_SET = "0420060000000000c000000000000046";
 const APPOINTMENT_SET = "0220060000000000c000000000000046";
+// Email 1 to 3: each address follows its address type.
+const EMAIL_ADDRESSES = [0x8083, 0x8093, 0x80a3].map((lid) => ({
+  type: `${ADDRESS_SET}:${lid - 1}`,
+  address: `${ADDRESS_SET}:${lid}`,
+}));
 const APPOINTMENT_START = `${APPOINTMENT_SET}:${0x820d}`;
 const APPOINTMENT_END = `${APPOINTMENT_SET}:${0x820e}`;
 const LOCATION = `${APPOINTMENT_SET}:${0x8208}`;
@@ -186,6 +206,31 @@ function toEmail({
   };
 }
 
+function toContact(properties: Properties): ParsedContact {
+  const fields = [
+    ...EMAIL_ADDRESSES.filter(
+      ({ type }) => text(properties, type)?.toUpperCase() !== "EX"
+    ).map(({ address }) => ({ label: "Email", key: address })),
+    { label: "Company", key: COMPANY },
+    { label: "Job title", key: JOB_TITLE },
+    { label: "Business phone", key: BUSINESS_PHONE },
+    { label: "Mobile phone", key: MOBILE_PHONE },
+    { label: "Home phone", key: HOME_PHONE },
+  ].flatMap(({ label, key }) => {
+    const value = text(properties, key);
+    return value ? [{ label, value }] : [];
+  });
+  return {
+    name: text(properties, DISPLAY_NAME) ?? text(properties, SUBJECT) ?? "",
+    fields,
+    notes: text(properties, BODY),
+  };
+}
+
 export function parseExchangeItem(file: ArrayBuffer): ExchangeItem {
-  return { kind: "email", email: toEmail(parseFastTransfer(file)) };
+  const item = parseFastTransfer(file);
+  if (text(item.properties, MESSAGE_CLASS)?.startsWith("IPM.Contact")) {
+    return { kind: "contact", contact: toContact(item.properties) };
+  }
+  return { kind: "email", email: toEmail(item) };
 }
