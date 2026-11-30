@@ -12,7 +12,7 @@ require (
 	github.com/PlakarKorp/integrations/stdio v1.1.2
 	github.com/PlakarKorp/integrations/tar v1.1.3
 	github.com/PlakarKorp/kloset v1.2.0-beta.1.0.20261215081556-7bfa8f6f529b
-	github.com/PlakarKorp/pkg v1.1.12-0.20261117111854-19a20cca66c7
+	github.com/PlakarKorp/pkg v1.1.12-0.20261130142856-616ced0f81e5
 	github.com/alecthomas/chroma v0.10.0
 	github.com/anacrolix/fuse v0.5.0
 	github.com/anthropics/anthropic-sdk-go v1.84.0
