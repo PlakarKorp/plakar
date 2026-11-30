@@ -6,6 +6,7 @@
 #       docker run -v plakar-cache:/home/plakar/.cache/plakar ...
 #
 # Stage 1: Shared runtime base
+# alpine tag v3.24.4
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime-base
 
 # CA certificates for HTTPS connections to remote repositories and plakar.io
