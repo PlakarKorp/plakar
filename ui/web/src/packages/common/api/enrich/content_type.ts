@@ -6,6 +6,16 @@ const TEXT_APPLICATION_TYPES = [
   "application/toml",
 ];
 
+// The Microsoft 365 integration saves Exchange items as .fts files, which
+// kloset stores as application/octet-stream. The UI gives them this type.
+export const EXCHANGE_ITEM_TYPE = "application/x-ms-exchange-item";
+
+export function withExchangeItemType(name: string, contentType: string) {
+  const isBinary =
+    contentType === "" || contentType.startsWith("application/octet-stream");
+  return isBinary && /\.fts$/i.test(name) ? EXCHANGE_ITEM_TYPE : contentType;
+}
+
 export function ContentType(value: string) {
   // Drop the parameters ("; charset=utf-8") and match on the media type
   // alone: a substring match sent application/x-iso9660-image to the image
@@ -29,7 +39,7 @@ export function ContentType(value: string) {
     return { resolved: "audio", raw: value } as const;
   } else if (TEXT_APPLICATION_TYPES.includes(mime)) {
     return { resolved: "text", raw: value } as const;
-  } else if (mime === "message/rfc822") {
+  } else if (mime === "message/rfc822" || mime === EXCHANGE_ITEM_TYPE) {
     return { resolved: "email", raw: value } as const;
   }
   return { resolved: "unknown", raw: value } as const;

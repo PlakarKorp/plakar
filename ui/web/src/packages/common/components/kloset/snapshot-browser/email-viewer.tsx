@@ -14,22 +14,23 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
 
-import { Size } from "@plakar-ui/common/api/enrich";
+import { EXCHANGE_ITEM_TYPE, Size } from "@plakar-ui/common/api/enrich";
 import { readSnapshotFile } from "@plakar-ui/common/api/kloset";
 import { triggerBlobDownload } from "@plakar-ui/common/utils";
 
 import {
   bodyDocument,
   EmailAddress,
-  emailFlags,
   EmailAttachment,
   parseEmail,
   ParsedEmail,
 } from "./email-message";
+import type { ExchangeItem } from "./exchange-item";
 
 type EmailViewerProps = {
   variant: "panel" | "stage";
   name: string;
+  contentType: string;
   url: string;
   onError: () => void;
   onExpand?: () => void;
@@ -39,17 +40,31 @@ type BodyView = "html" | "text" | "source";
 
 const PANEL_RECIPIENTS = 2;
 
+async function parseItem(
+  bytes: ArrayBuffer,
+  contentType: string,
+  name: string
+): Promise<ExchangeItem> {
+  if (contentType === EXCHANGE_ITEM_TYPE) {
+    // Loaded on the first Exchange item opened, not with the explorer.
+    const { parseExchangeItem } = await import("./exchange-item");
+    return parseExchangeItem(bytes);
+  }
+  return { kind: "email", email: await parseEmail(bytes, name) };
+}
+
 export function EmailViewer({
   variant,
   name,
+  contentType,
   url,
   onError,
   onExpand,
 }: EmailViewerProps) {
-  const { data: email, isError } = useQuery({
+  const { data: item, isError } = useQuery({
     queryKey: ["email", url],
     queryFn: async ({ signal }) =>
-      parseEmail(await readSnapshotFile(url, signal)),
+      parseItem(await readSnapshotFile(url, signal), contentType, name),
     staleTime: Infinity,
     // A parse error fails again, so retrying only downloads the file again.
     retry: false,
@@ -61,7 +76,7 @@ export function EmailViewer({
     if (isError) onError();
   }, [isError, onError]);
 
-  if (!email) {
+  if (!item) {
     return <Spinner />;
   }
   // Keyed so that the view and "Load images" reset on the next message.
@@ -69,8 +84,7 @@ export function EmailViewer({
     <EmailMessage
       key={url}
       variant={variant}
-      name={name}
-      email={email}
+      email={item.email}
       onExpand={onExpand}
     />
   );
@@ -78,12 +92,10 @@ export function EmailViewer({
 
 function EmailMessage({
   variant,
-  name,
   email,
   onExpand,
 }: {
   variant: EmailViewerProps["variant"];
-  name: string;
   email: ParsedEmail;
   onExpand?: () => void;
 }) {
@@ -92,7 +104,7 @@ function EmailMessage({
     email.html && { id: "html", label: isStage ? "Rendered" : "HTML" },
     // A message with no body keeps a tab, so Source stays reachable.
     (email.text || !email.html) && { id: "text", label: "Plain text" },
-    isStage && { id: "source", label: "Source" },
+    isStage && email.bytes && { id: "source", label: "Source" },
   ].filter((view) => !!view);
   const [view, setView] = useState<BodyView>(email.html ? "html" : "text");
   const [remoteContent, setRemoteContent] = useState(false);
@@ -106,12 +118,7 @@ function EmailMessage({
         isStage ? "gap-3 p-6" : "gap-3 p-4"
       )}
     >
-      <EmailHeader
-        variant={variant}
-        name={name}
-        email={email}
-        onExpand={onExpand}
-      />
+      <EmailHeader variant={variant} email={email} onExpand={onExpand} />
       {email.attachments.length > 0 && (
         <Attachments variant={variant} attachments={email.attachments} />
       )}
@@ -150,17 +157,15 @@ function EmailMessage({
 
 function EmailHeader({
   variant,
-  name,
   email,
   onExpand,
 }: {
   variant: EmailViewerProps["variant"];
-  name: string;
   email: ParsedEmail;
   onExpand?: () => void;
 }) {
   const isStage = variant === "stage";
-  const flags = emailFlags(name);
+  const { flags } = email;
   const sender = email.from?.name || email.from?.address || "Unknown sender";
 
   return (
@@ -216,6 +221,13 @@ function EmailHeader({
       <DescriptionList direction="row" singleColumn size="xs">
         <Recipients label="To" addresses={email.to} isStage={isStage} />
         <Recipients label="Cc" addresses={email.cc} isStage={isStage} />
+        {email.details?.map((detail) => (
+          <DescriptionList.Item
+            key={detail.label}
+            title={detail.label}
+            description={detail.value}
+          />
+        ))}
       </DescriptionList>
       {isStage && (
         <Disclosure title="Details">
@@ -348,7 +360,10 @@ function EmailBody({
     [email.html, remoteContent]
   );
   const source = useMemo(
-    () => (view === "source" ? new TextDecoder().decode(email.bytes) : ""),
+    () =>
+      view === "source" && email.bytes
+        ? new TextDecoder().decode(email.bytes)
+        : "",
     [view, email.bytes]
   );
   if (view === "html" && srcDoc) {

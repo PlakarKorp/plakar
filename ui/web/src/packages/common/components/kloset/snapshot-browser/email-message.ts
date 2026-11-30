@@ -1,4 +1,4 @@
-import type { Address, Attachment } from "postal-mime";
+import type { Address } from "postal-mime";
 
 export type EmailAddress = { name: string; address: string };
 
@@ -19,11 +19,22 @@ export type ParsedEmail = {
   hasRemoteContent: boolean;
   text?: string;
   attachments: EmailAttachment[];
-  // The raw message, decoded only when the Source view asks for it.
-  bytes: ArrayBuffer;
+  // The raw message, decoded only when the Source view asks for it. Exchange
+  // items have no readable source.
+  bytes?: ArrayBuffer;
+  flags?: EmailFlags;
+  // Extra facts shown under the recipients, such as when and where a meeting
+  // takes place.
+  details?: { label: string; value: string }[];
 };
 
-export type EmailFlags = { read: boolean; flagged: boolean };
+type EmailFlags = { read: boolean; flagged: boolean };
+
+type EmbeddablePart = {
+  contentId?: string;
+  mimeType: string;
+  content: ArrayBuffer | Uint8Array | string;
+};
 
 function toAddress(a: Address): EmailAddress {
   return a.group ? a.group[0] : { name: a.name, address: a.address };
@@ -41,7 +52,7 @@ function toBase64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
-function contentId(part: Attachment) {
+function contentId(part: EmbeddablePart) {
   return part.contentId?.replace(/^<|>$/g, "").toLowerCase();
 }
 
@@ -61,9 +72,9 @@ const EMBEDDED_CID =
 
 // Replaces each embedded cid: reference with the part it names, as a data:
 // URL, and tells which parts were used that way.
-function inlineParts(html: string, parts: Attachment[]) {
+function inlineParts<T extends EmbeddablePart>(html: string, parts: T[]) {
   const byId = new Map(parts.map((part) => [contentId(part), part]));
-  const urls = new Map<Attachment, string>();
+  const urls = new Map<T, string>();
   const inlined = html.replace(
     EMBEDDED_CID,
     (ref, prefix: string, id: string) => {
@@ -144,14 +155,31 @@ function hasRemoteContent(html: string) {
   return urls.some(isRemote);
 }
 
-export async function parseEmail(bytes: ArrayBuffer): Promise<ParsedEmail> {
+// Inlines the parts that the HTML body embeds, and keeps the others as
+// attachments.
+export function embedParts<T extends EmbeddablePart>(
+  rawHtml: string | undefined,
+  parts: T[]
+) {
+  const { html, used } = rawHtml?.trim()
+    ? inlineParts(rawHtml, parts)
+    : { html: undefined, used: new Set<T>() };
+  return {
+    html,
+    hasRemoteContent: !!html && hasRemoteContent(html),
+    attachments: parts.filter((part) => !used.has(part)),
+  };
+}
+
+export async function parseEmail(
+  bytes: ArrayBuffer,
+  fileName: string
+): Promise<ParsedEmail> {
   // Loaded on the first email opened, not with the explorer.
   const { default: PostalMime } = await import("postal-mime");
   const email = await PostalMime.parse(bytes);
 
-  const { html, used } = email.html?.trim()
-    ? inlineParts(email.html, email.attachments)
-    : { html: undefined, used: new Set<Attachment>() };
+  const body = embedParts(email.html, email.attachments);
   const date = email.date ? new Date(email.date) : undefined;
   return {
     subject: email.subject ?? "",
@@ -160,17 +188,16 @@ export async function parseEmail(bytes: ArrayBuffer): Promise<ParsedEmail> {
     cc: flatten(email.cc),
     date: date && !isNaN(date.getTime()) ? date : undefined,
     messageId: email.messageId,
-    html,
-    hasRemoteContent: !!html && hasRemoteContent(html),
+    html: body.html,
+    hasRemoteContent: body.hasRemoteContent,
     text: email.text?.trim() ? email.text : undefined,
-    attachments: email.attachments
-      .filter((part) => !used.has(part))
-      .map((part) => ({
-        filename: part.filename ?? "attachment",
-        mimeType: part.mimeType,
-        content: new Uint8Array(part.content as ArrayBuffer),
-      })),
+    attachments: body.attachments.map((part) => ({
+      filename: part.filename ?? "attachment",
+      mimeType: part.mimeType,
+      content: new Uint8Array(part.content as ArrayBuffer),
+    })),
     bytes,
+    flags: emailFlags(fileName),
   };
 }
 
@@ -179,10 +206,10 @@ export async function parseEmail(bytes: ArrayBuffer): Promise<ParsedEmail> {
 // flagged. Other .eml names carry no flags.
 const O365_MESSAGE = /^[0-9a-f]{16}(?:,([A-Z]*))?\.eml$/i;
 
-export function emailFlags(fileName: string): EmailFlags | null {
+function emailFlags(fileName: string): EmailFlags | undefined {
   const match = fileName.match(O365_MESSAGE);
   if (!match) {
-    return null;
+    return undefined;
   }
   const flags = (match[1] ?? "").toUpperCase();
   return { read: flags.includes("R"), flagged: flags.includes("F") };

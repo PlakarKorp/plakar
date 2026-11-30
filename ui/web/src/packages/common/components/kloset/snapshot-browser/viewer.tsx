@@ -178,6 +178,7 @@ export function Viewer({
           <EmailViewer
             variant={variant}
             name={name}
+            contentType={contentType}
             url={getUrl()}
             onError={onError}
             onExpand={onExpand}

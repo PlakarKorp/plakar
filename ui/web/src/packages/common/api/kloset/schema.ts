@@ -1,7 +1,15 @@
 import std_path from "path";
 import z from "zod";
 
-import { Checksum, Date, Duration, Mode, Path, Size } from "../enrich";
+import {
+  Checksum,
+  Date,
+  Duration,
+  Mode,
+  Path,
+  Size,
+  withExchangeItemType,
+} from "../enrich";
 import { PaginationParams } from "../pagination";
 
 export const ReadFileParamsSchema = z.object({
@@ -399,7 +407,10 @@ export const VFSEntrySchema = z
         (data.parent_path.endsWith("/") ? "" : "/") +
         data.file_info.name
     ),
-    contentType: data.object?.content_type ?? data.content_type ?? "",
+    contentType: withExchangeItemType(
+      data.file_info.name,
+      data.object?.content_type ?? data.content_type ?? ""
+    ),
   }));
 
 export type VFSEntryType = z.infer<typeof VFSEntrySchema>;
