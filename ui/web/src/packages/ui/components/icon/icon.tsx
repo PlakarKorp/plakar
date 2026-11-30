@@ -172,6 +172,7 @@ import { MSADLogoIcon } from "./custom/msad-logo";
 import { MSSQLLogoIcon } from "./custom/mssql-logo";
 import { MySQLLogoIcon } from "./custom/mysql-logo";
 import { NFSLogoIcon } from "./custom/nfs-logo";
+import { O365LogoIcon } from "./custom/o365-logo";
 import { OpenShiftLogoIcon } from "./custom/openshift-logo";
 import { OpenStackLogoIcon } from "./custom/openstack-logo";
 import { OpenWrtLogoIcon } from "./custom/openwrt-logo";
@@ -397,6 +398,7 @@ const ICONS: Record<IconType, ComponentType<IconGlyphProps>> = {
   mssql: MSSQLLogoIcon,
   mysql: MySQLLogoIcon,
   nfs: NFSLogoIcon,
+  o365: O365LogoIcon,
   openshift: OpenShiftLogoIcon,
   openstack: OpenStackLogoIcon,
   openwrt: OpenWrtLogoIcon,
