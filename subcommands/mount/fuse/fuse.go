@@ -89,14 +89,12 @@ func ExecuteFUSE(ctx *appcontext.AppContext, repo *repository.Repository, mountp
 
 	ctx.GetLogger().Info("mounted repository %s at %s", repo.Origin(), mountpoint)
 
-	go func() {
-		<-ctx.Done()
-
+	context.AfterFunc(ctx, func() {
 		err := fuse.Unmount(mountpoint)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s is still in use; run `umount -f %s` to force\n", mountpoint, mountpoint)
 		}
-	}()
+	})
 
 	err = fusefs.Serve(c, plakarfs.NewFS(ctx, repo, locateOptions, chrootfs))
 	if err != nil {
