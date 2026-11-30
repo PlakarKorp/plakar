@@ -94,7 +94,8 @@ function EmailMessage({
   const isStage = variant === "stage";
   const views = [
     email.html && { id: "html", label: isStage ? "Rendered" : "HTML" },
-    email.text && { id: "text", label: "Plain text" },
+    // A message with no body keeps a tab, so Source stays reachable.
+    (email.text || !email.html) && { id: "text", label: "Plain text" },
     isStage && { id: "source", label: "Source" },
   ].filter((view) => !!view);
   const [view, setView] = useState<BodyView>(email.html ? "html" : "text");
