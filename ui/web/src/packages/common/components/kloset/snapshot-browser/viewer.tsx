@@ -30,8 +30,8 @@ import { useEntryURL } from "./use-entry-url";
 
 type ViewerVariant = "panel" | "stage";
 
-const WARNING_SIZE = Size(1024 * 1024 * 50);
-const MAX_SIZE = Size(1024 * 1024 * 100);
+const WARNING_SIZE = Size(50_000_000);
+const MAX_SIZE = Size(100_000_000);
 
 type ViewerProps = {
   variant: ViewerVariant;
