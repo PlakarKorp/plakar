@@ -336,6 +336,15 @@ export const SnapshotFileHeadQueryOptions = (
     staleTime: Infinity,
   });
 
+/** Reads a whole file of a snapshot from the URL its reader gives. */
+export async function readSnapshotFile(url: string, signal?: AbortSignal) {
+  const res = await fetch(url, { signal });
+  if (!res.ok) {
+    throw new Error(`reading the file failed with HTTP/${res.status}`);
+  }
+  return res.arrayBuffer();
+}
+
 /**
  * Lists a whole directory of a snapshot, up to `max` entries, for views that
  * need every entry at once such as a comparison. Resolves to null when the
