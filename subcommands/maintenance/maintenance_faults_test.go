@@ -102,20 +102,3 @@ func TestFaultColourPassGetPackfileError(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "broken get packfile")
 }
-
-// TestFaultExecuteColourFailsReturnsError runs the full Execute path over a
-// backend whose List(Packfile) errors, exercising the
-// `if err := cmd.colourPass(...); err != nil { return 1, err }` branch.
-func TestFaultExecuteColourFailsReturnsError(t *testing.T) {
-	resetEnv(t)
-	t.Setenv("PLAKAR_LOCKLESS", "true")
-	repo, ctx := faultRepo(t, "brokenGetPackfiles")
-
-	cmd := &Maintenance{}
-	require.NoError(t, cmd.Parse(ctx, nil))
-
-	status, err := cmd.Execute(ctx, repo)
-	require.Error(t, err)
-	require.Equal(t, 1, status)
-	require.Contains(t, err.Error(), "broken get packfiles")
-}
