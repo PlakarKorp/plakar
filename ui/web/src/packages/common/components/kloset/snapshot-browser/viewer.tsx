@@ -10,7 +10,11 @@ import clsx from "clsx";
 import { ReactNode, useState } from "react";
 import { Button as RAButton, Key } from "react-aria-components";
 
-import { ContentType, Size } from "@plakar-ui/common/api/enrich";
+import {
+  ContentType,
+  EXCHANGE_ITEM_TYPE,
+  Size,
+} from "@plakar-ui/common/api/enrich";
 import {
   ReadFileParams,
   SnapshotType,
@@ -93,6 +97,12 @@ export function Viewer({
       <Button variant="secondary" onPress={() => setLargeConfirmed(true)}>
         Preview anyway
       </Button>
+    );
+  }
+  if (isUnreadable && type.raw === EXCHANGE_ITEM_TYPE) {
+    return notice(
+      "This Exchange item can't be previewed",
+      "It is backed up and can be restored."
     );
   }
   if (isUnreadable) {
