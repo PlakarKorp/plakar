@@ -10,7 +10,7 @@ import {
   Tag,
   Typography,
 } from "@plakar-ui/ui/components";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
 
@@ -57,6 +57,15 @@ export function EmailViewer({
     // for the panel to lightbox switch, not for every message browsed.
     gcTime: 30_000,
   });
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    // Drop the messages no longer shown as soon as another one opens.
+    queryClient.removeQueries({
+      queryKey: ["email"],
+      predicate: (query) =>
+        query.queryKey[1] !== url && query.getObserversCount() === 0,
+    });
+  }, [queryClient, url]);
   useEffect(() => {
     if (isError) onError();
   }, [isError, onError]);
