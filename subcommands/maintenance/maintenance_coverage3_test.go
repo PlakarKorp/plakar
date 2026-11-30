@@ -90,6 +90,7 @@ func TestCov3OrphanColourThenSweep(t *testing.T) {
 	bufErr := bytes.NewBuffer(nil)
 	resetEnv(t)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	ptesting.GenerateSnapshot(t, repo, simpleFiles())
 	orphan := injectOrphanPackfile(t, repo)
 

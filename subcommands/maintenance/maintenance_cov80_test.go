@@ -19,6 +19,7 @@ func TestCov80MaintenanceLocklessSweepDeletes(t *testing.T) {
 	bufErr := bytes.NewBuffer(nil)
 	resetEnv(t)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	snap1 := ptesting.GenerateSnapshot(t, repo, simpleFiles(), ptesting.WithName("snap1"))
 	ptesting.GenerateSnapshot(t, repo, extraFiles("keep"), ptesting.WithName("snap2"))
 
@@ -53,6 +54,7 @@ func TestCov80MaintenanceLocklessLeavesNoLock(t *testing.T) {
 	bufErr := bytes.NewBuffer(nil)
 	resetEnv(t)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	ptesting.GenerateSnapshot(t, repo, simpleFiles())
 
 	t.Setenv("PLAKAR_LOCKLESS", "true")
@@ -79,6 +81,7 @@ func TestCov80MaintenanceStaleLockThenWork(t *testing.T) {
 	bufErr := bytes.NewBuffer(nil)
 	resetEnv(t)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	snap1 := ptesting.GenerateSnapshot(t, repo, simpleFiles(), ptesting.WithName("snap1"))
 	ptesting.GenerateSnapshot(t, repo, extraFiles("keep"), ptesting.WithName("snap2"))
 
