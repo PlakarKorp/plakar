@@ -23,6 +23,8 @@ type IntegrationActionsMenuProps = {
   variant?: ComponentProps<typeof IconButton>["variant"];
   size?: ComponentProps<typeof IconButton>["size"];
   className?: string;
+  /** Keeps the trigger's slot, hidden, when there is no action, so rows stay aligned. */
+  reserveSpace?: boolean;
 };
 
 export function IntegrationActionsMenu({
@@ -38,11 +40,19 @@ export function IntegrationActionsMenu({
   variant = "tertiary",
   size,
   className,
+  reserveSpace = false,
 }: IntegrationActionsMenuProps) {
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false);
 
   if (!latestVersion && !detailHref && !onRemove && quickActions.length === 0) {
-    return null;
+    return reserveSpace ? (
+      <IconButton
+        icon="ellipsis-vertical"
+        variant={variant}
+        size={size}
+        className={clsx("invisible shrink-0", className)}
+      />
+    ) : null;
   }
 
   return (

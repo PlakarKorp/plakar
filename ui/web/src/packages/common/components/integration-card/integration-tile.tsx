@@ -1,5 +1,4 @@
 import { Button, Icon, Link, Typography } from "@plakar-ui/ui/components";
-import clsx from "clsx";
 import { LinkProps } from "react-aria-components";
 
 import {
@@ -41,19 +40,9 @@ export function IntegrationTile({
   isDisabled = false,
 }: IntegrationTileProps) {
   const isUpgradeBlocked = !onUpgrade || pending || isDisabled;
-  const hasActionsMenu =
-    !!latestVersion ||
-    !!detailHref ||
-    !!onRemove ||
-    (quickActions?.length ?? 0) > 0;
 
   return (
-    <div
-      className={clsx(
-        "border-secondary bg-primary flex min-w-0 items-center gap-3 rounded-xl border py-2.5 pl-3",
-        hasActionsMenu ? "pr-1.5" : "pr-3"
-      )}
-    >
+    <div className="border-secondary bg-primary flex min-w-0 items-center gap-3 rounded-xl border py-2.5 pr-1.5 pl-3">
       <span className="bg-tertiary flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg p-1">
         <IntegrationIcon name={name} icon={icon} size="lg" />
       </span>
@@ -125,6 +114,7 @@ export function IntegrationTile({
         pending={pending}
         isDisabled={isDisabled}
         size="sm"
+        reserveSpace
       />
     </div>
   );
