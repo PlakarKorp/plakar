@@ -20,6 +20,7 @@ package fuse
  */
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"os"
@@ -61,7 +62,26 @@ func ExecuteFUSE(ctx *appcontext.AppContext, repo *repository.Repository, mountp
 	if allowOthers {
 		mountOptions = append(mountOptions, fuse.AllowOther())
 	}
-	c, err := fuse.Mount(mountpoint, mountOptions...)
+
+	type result struct {
+		conn *fuse.Conn
+		err  error
+	}
+	var r result
+	res := make(chan result)
+	// mounting in a goroutine as it can hang without FUSE kext
+	go func() {
+		c, err := fuse.Mount(mountpoint, mountOptions...)
+		res <- result{c, err}
+	}()
+
+	select {
+	case r = <-res:
+	case <-ctx.Done():
+		return 1, fmt.Errorf("interrupted while waiting for the FUSE driver: %w", context.Cause(ctx))
+	}
+	c, err := r.conn, r.err
+
 	if err != nil {
 		return 1, fmt.Errorf("mount: %v", err)
 	}
@@ -69,14 +89,12 @@ func ExecuteFUSE(ctx *appcontext.AppContext, repo *repository.Repository, mountp
 
 	ctx.GetLogger().Info("mounted repository %s at %s", repo.Origin(), mountpoint)
 
-	go func() {
-		<-ctx.Done()
-
+	context.AfterFunc(ctx, func() {
 		err := fuse.Unmount(mountpoint)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s is still in use; run `umount -f %s` to force\n", mountpoint, mountpoint)
 		}
-	}()
+	})
 
 	err = fusefs.Serve(c, plakarfs.NewFS(ctx, repo, locateOptions, chrootfs))
 	if err != nil {

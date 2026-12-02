@@ -9,8 +9,8 @@ require (
 	github.com/PlakarKorp/integrations/fs v1.1.12
 	github.com/PlakarKorp/integrations/http v1.1.6-0.20261117103450-caa46c96685b
 	github.com/PlakarKorp/integrations/ptar v1.1.3-0.20261117104921-4ab1dbbeb267
-	github.com/PlakarKorp/integrations/stdio v1.1.2-0.20261117095308-96c982ea98c9
-	github.com/PlakarKorp/integrations/tar v1.1.3-0.20261117095952-4e5fc9f674fd
+	github.com/PlakarKorp/integrations/stdio v1.1.2
+	github.com/PlakarKorp/integrations/tar v1.1.3
 	github.com/PlakarKorp/kloset v1.2.0-beta.2
 	github.com/PlakarKorp/pkg v1.1.12-0.20261117111854-19a20cca66c7
 	github.com/alecthomas/chroma v0.10.0
@@ -18,7 +18,7 @@ require (
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/glamour v1.0.0
 	github.com/charmbracelet/lipgloss v1.1.1-0.20250404203927-76690c660834
-	github.com/charmbracelet/x/ansi v0.11.9
+	github.com/charmbracelet/x/ansi v0.11.10
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/denisbrodbeck/machineid v1.0.1
 	github.com/dustin/go-humanize v1.1.0
@@ -27,7 +27,7 @@ require (
 	github.com/muesli/termenv v0.16.0
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.0.10
+	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
 	github.com/vmihailenco/msgpack/v5 v5.4.1
 	github.com/wagslane/go-password-validator v0.3.0
@@ -39,7 +39,7 @@ require (
 	golang.org/x/term v0.48.0
 	golang.org/x/tools v0.52.0
 	google.golang.org/grpc v1.85.0
-	gopkg.in/ini.v1 v1.67.3
+	gopkg.in/ini.v1 v1.68.0
 )
 
 require (

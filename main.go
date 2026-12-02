@@ -238,11 +238,24 @@ func entryPoint() int {
 	}
 
 	// The command is resolved before the renderer, which it gets a say in.
-	cmd, _, args := subcommands.Resolve(root, cmdArgs)
+	cmd, cmdPath, args := subcommands.Resolve(root, cmdArgs)
 	if cmd == nil {
 		fmt.Fprintf(os.Stderr, "%s: command not found: %s\n", progName(), cmdArgs[0])
 		return 1
 	}
+
+	if c := cmd.CobraCommand(); c != nil {
+		// matches subcommands.ParseCobra()
+		c.Flags().SetInterspersed(false)
+		if subcommands.HasHelpOpt(c.Flags(), args) {
+			if err := subcommands.SubcommandUsage(os.Stdout, root, cmdPath); err != nil {
+				fmt.Fprintf(os.Stderr, "%s: %s\n", progName(), err)
+				return 1
+			}
+			return 0
+		}
+	}
+
 	if cmd.GetFlags()&subcommands.Quiet != 0 {
 		opt_quiet = true
 	}
@@ -336,11 +349,11 @@ func entryPoint() int {
 	runtime.GOMAXPROCS(opt_cpuCount)
 
 	if opt_maxConcurrency == 0 {
+		opt_maxConcurrency = opt_cpuCount
+	}
+	if opt_maxConcurrency <= 0 {
 		fmt.Fprintf(os.Stderr, "%s: invalid -concurrency value %d\n", progName(), opt_maxConcurrency)
 		return 1
-	}
-	if opt_maxConcurrency == -1 {
-		opt_maxConcurrency = opt_cpuCount
 	}
 
 	if opt_cpuProfile != "" {
@@ -509,7 +522,9 @@ func entryPoint() int {
 	// If we are working on a repo, rebuild the state.
 	if cmd.GetFlags()&subcommands.BeforeRepositoryOpen == 0 && cmd.GetFlags()&subcommands.BeforeRepositoryWithStorage == 0 {
 		status, err = cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, storeConfig, false)
-		if err == nil {
+		if err != nil {
+			err = fmt.Errorf("failed to rebuild state: %w", err)
+		} else {
 			status, err = task.RunCommand(ctx, cmd, repo, "@agentless")
 		}
 	} else {
