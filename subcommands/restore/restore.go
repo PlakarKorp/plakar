@@ -30,6 +30,7 @@ import (
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/reporting/v2"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/spf13/cobra"
@@ -38,15 +39,15 @@ import (
 type Restore struct {
 	subcommands.SubcommandBase
 
-	OptName            string
-	OptCategory        string
-	OptEnvironment     string
-	OptPerimeter       string
-	OptJob             string
-	OptTag             string
-	Opts               map[string]string
-	OptPreHook         string
-	OptPostHook        string
+	OptName        string
+	OptCategory    string
+	OptEnvironment string
+	OptPerimeter   string
+	OptJob         string
+	OptTag         string
+	Opts           map[string]string
+	OptPreHook     string
+	OptPostHook    string
 
 	Target    string
 	Strip     string
@@ -184,6 +185,8 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 	}
 	defer exporterInstance.Close(ctx)
 
+	var rr reporting.RestoreReport
+
 	opts := &snapshot.ExportOptions{}
 	for _, snapPath := range snapshots {
 		snap, pathname, relative, err := locate.OpenSnapshotByPathRelative(repo, snapPath)
@@ -204,11 +207,37 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 			return 1, err
 		}
 
+		src := snap.Header.GetSource(0)
+		logical := src.Summary.Directory.Size + src.Summary.Below.Size
+
+		rr = reporting.RestoreReport{
+			SnapshotID:  snap.Header.Identifier[:],
+			Took:        snap.Header.Duration,
+			LogicalSize: logical,
+			Content: reporting.BackupContent{
+				Files:       src.Summary.Directory.Files + src.Summary.Below.Files,
+				Directories: src.Summary.Directory.Directories + src.Summary.Below.Directories,
+				Symlinks:    src.Summary.Directory.Symlinks + src.Summary.Below.Symlinks,
+				Devices:     src.Summary.Directory.Devices + src.Summary.Below.Devices,
+				Pipes:       src.Summary.Directory.Pipes + src.Summary.Below.Pipes,
+				Sockets:     src.Summary.Directory.Sockets + src.Summary.Below.Sockets,
+			},
+			Store: reporting.StoreIO{
+				BytesRead:    repo.RBytes(),
+				BytesWritten: repo.WBytes(),
+			},
+		}
+
 		snap.Close()
 	}
 
 	if err := executeHook(ctx, cmd.OptPostHook); err != nil {
 		ctx.GetLogger().Warn("post-restore hook failed: %s", err)
+	}
+
+	_ = reporting.Report{
+		Type:    "restore",
+		Restore: &rr,
 	}
 
 	return 0, nil
