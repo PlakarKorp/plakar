@@ -38,6 +38,7 @@ import (
 	"github.com/PlakarKorp/kloset/snapshot/vfs"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/cached"
+	"github.com/PlakarKorp/plakar/reporting/v2"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/spf13/cobra"
@@ -457,6 +458,46 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 	if totalErrors > 0 {
 		warning = fmt.Errorf("%d errors during backup", totalErrors)
 	}
+
+	src := snap.Header.GetSource(0)
+	logical := src.Summary.Directory.Size + src.Summary.Below.Size
+	br := reporting.BackupReport{
+		SnapshotID:           snap.Header.Identifier[:],
+		SnapshotCreationTime: snap.Header.Timestamp,
+		Took:                 snap.Header.Duration,
+		Name:                 fmt.Sprintf("%s backup of %s", src.Importer.Type, src.Importer.Origin),
+		Origin:               src.Importer.Origin,
+		Root:                 src.Importer.Directory,
+		Size:                 int(logical),
+		Items:                int(src.Summary.Directory.Files + src.Summary.Below.Files),
+		Tags:                 snap.Header.Tags,
+		Environment:          snap.Header.Environment,
+		Category:             snap.Header.Category,
+		Dataset:              snap.Header.Dataset,
+		DataClasses:          snap.Header.DataClasses,
+		LogicalSize:          logical,
+		Content: reporting.BackupContent{
+			Files:       src.Summary.Directory.Files + src.Summary.Below.Files,
+			Directories: src.Summary.Directory.Directories + src.Summary.Below.Directories,
+			Symlinks:    src.Summary.Directory.Symlinks + src.Summary.Below.Symlinks,
+			Devices:     src.Summary.Directory.Devices + src.Summary.Below.Devices,
+			Pipes:       src.Summary.Directory.Pipes + src.Summary.Below.Pipes,
+			Sockets:     src.Summary.Directory.Sockets + src.Summary.Below.Sockets,
+		},
+		Store: reporting.StoreIO{
+			BytesRead:    repo.RBytes(),
+			BytesWritten: repo.WBytes(),
+		},
+		URN:    "",
+		URNID:  "",
+		Errors: int(src.Summary.Directory.Errors + src.Summary.Below.Errors),
+	}
+
+	_ = reporting.Report{
+		Type:   "backup",
+		Backup: &br,
+	}
+
 	return 0, nil, snap.Header.Identifier, warning
 }
 

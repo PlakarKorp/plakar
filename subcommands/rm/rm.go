@@ -29,6 +29,7 @@ import (
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/reporting/v2"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/dustin/go-humanize"
@@ -163,11 +164,21 @@ func (cmd *Rm) Execute(ctx *appcontext.AppContext, repo *repository.Repository) 
 	}
 
 	repo.NoStateToLocalDisk = true
+
+	var rp reporting.RmReport
+
+	_ = reporting.Report{
+		Type: "rm",
+		Rm:   &rp,
+	}
+
 	if err := repo.DeleteSnapshots(matches); err != nil {
+		rp.Errors = 1
 		return 1, fmt.Errorf("failed to remove %d snapshots: %w", len(matches), err)
 	}
 	for _, snapshotID := range matches {
 		ctx.GetLogger().Info("rm: removal of %x completed successfully", snapshotID[:4])
+		rp.SnapshotIDs = append(rp.SnapshotIDs, snapshotID[:])
 	}
 
 	return 0, nil

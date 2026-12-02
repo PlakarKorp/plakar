@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/PlakarKorp/kloset/connectors/storage"
 	"github.com/PlakarKorp/kloset/encryption"
@@ -30,6 +31,7 @@ import (
 	"github.com/PlakarKorp/kloset/snapshot/vfs"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/cached"
+	"github.com/PlakarKorp/plakar/reporting/v2"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/spf13/cobra"
@@ -317,16 +319,23 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 		}
 	}
 
+	start := time.Now()
+	var ssr reporting.SyncsReport
+
 	failed := 0
 	for _, snapshotID := range srcSyncList {
 		if err := ctx.Err(); err != nil {
 			return 1, err
 		}
 
-		if err := cmd.synchronize(ctx, peerCtx, srcRepository, dstRepository, srcStoreConfig, snapshotID); err != nil {
+		if sr, err := cmd.synchronize(ctx, peerCtx, srcRepository, dstRepository, srcStoreConfig, snapshotID); err != nil {
 			ctx.GetLogger().Error("failed to synchronize snapshot %x from store %s: %s",
 				snapshotID[:4], srcLocation, err)
 			failed++
+			ssr.Errors++
+		} else {
+			ssr.LogicalSize += sr.LogicalSize
+			ssr.Syncs = append(ssr.Syncs, *sr)
 		}
 	}
 
@@ -357,12 +366,22 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 				return 1, err
 			}
 
-			if err := cmd.synchronize(ctx, peerCtx, srcRepository, dstRepository, srcStoreConfig, snapshotID); err != nil {
+			if sr, err := cmd.synchronize(ctx, peerCtx, srcRepository, dstRepository, srcStoreConfig, snapshotID); err != nil {
 				ctx.GetLogger().Error("failed to synchronize snapshot %x from peer store %s: %s",
 					snapshotID[:4], dstLocation, err)
 				failed++
+				ssr.Errors++
+			} else {
+				ssr.LogicalSize += sr.LogicalSize
+				ssr.Syncs = append(ssr.Syncs, *sr)
 			}
 		}
+	}
+
+	ssr.Took = time.Since(start)
+	_ = reporting.Report{
+		Type: "sync",
+		Sync: &ssr,
 	}
 
 	if failed > 0 {
@@ -372,7 +391,7 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 	return 0, nil
 }
 
-func (cmd *Sync) synchronize(ctx, peerCtx *appcontext.AppContext, srcRepository, dstRepository *repository.Repository, srcStoreConfig map[string]string, snapshotID objects.MAC) error {
+func (cmd *Sync) synchronize(ctx, peerCtx *appcontext.AppContext, srcRepository, dstRepository *repository.Repository, srcStoreConfig map[string]string, snapshotID objects.MAC) (*reporting.SyncReport, error) {
 	srcLocation := srcRepository.Origin()
 	dstLocation := dstRepository.Origin()
 
@@ -380,7 +399,7 @@ func (cmd *Sync) synchronize(ctx, peerCtx *appcontext.AppContext, srcRepository,
 	ctx.GetLogger().Trace("sync", "synchronizing snapshot %x from %s to %s", snapshotID, srcLocation, dstLocation)
 	srcSnapshot, err := snapshot.Load(srcRepository, snapshotID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer srcSnapshot.Close()
 
@@ -392,7 +411,7 @@ func (cmd *Sync) synchronize(ctx, peerCtx *appcontext.AppContext, srcRepository,
 		StateRefresher: stateRefresher(peerCtx, dstRepository),
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer dstSnapshot.Close()
 
@@ -416,31 +435,64 @@ func (cmd *Sync) synchronize(ctx, peerCtx *appcontext.AppContext, srcRepository,
 			},
 		})
 		if err != nil {
-			return err
+			return nil, err
 		}
 
 		if len(parentID) != 0 {
 			parent, err := snapshot.Load(dstRepository, parentID[0])
 			if err != nil {
-				return err
+				return nil, err
 			}
 			defer parent.Close()
 
 			parentVFS, err = parent.FilesystemWithCache()
 			if err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
 
 	dstSnapshot.WithVFSCache(parentVFS)
 
+	start := time.Now()
 	if err := srcSnapshot.Synchronize(dstSnapshot); err != nil {
-		return err
+		return nil, err
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	ctx.GetLogger().Trace("sync", "synchronization of %x finished", snapshotID)
-	return err
+
+	src := dstSnapshot.Header.GetSource(0)
+	logical := src.Summary.Directory.Size + src.Summary.Below.Size
+
+	return &reporting.SyncReport{
+		SnapshotID:           dstSnapshot.Header.Identifier[:],
+		SnapshotCreationTime: dstSnapshot.Header.Timestamp,
+		Took:                 time.Since(start),
+		Name:                 fmt.Sprintf("%s sync of %s", src.Importer.Type, src.Importer.Origin),
+		SourceOrigin:         src.Importer.Origin,
+		Root:                 src.Importer.Directory,
+		Size:                 int(logical),
+		Items:                int(src.Summary.Directory.Files + src.Summary.Below.Files),
+		Tags:                 dstSnapshot.Header.Tags,
+		Environment:          dstSnapshot.Header.Environment,
+		Category:             dstSnapshot.Header.Category,
+		Dataset:              dstSnapshot.Header.Dataset,
+		DataClasses:          dstSnapshot.Header.DataClasses,
+		LogicalSize:          logical,
+		Content: reporting.BackupContent{
+			Files:       src.Summary.Directory.Files + src.Summary.Below.Files,
+			Directories: src.Summary.Directory.Directories + src.Summary.Below.Directories,
+			Symlinks:    src.Summary.Directory.Symlinks + src.Summary.Below.Symlinks,
+			Devices:     src.Summary.Directory.Devices + src.Summary.Below.Devices,
+			Pipes:       src.Summary.Directory.Pipes + src.Summary.Below.Pipes,
+			Sockets:     src.Summary.Directory.Sockets + src.Summary.Below.Sockets,
+		},
+		Origin: reporting.StoreIO{BytesRead: srcRepository.RBytes(), BytesWritten: srcRepository.WBytes()},
+		Target: reporting.StoreIO{BytesRead: dstRepository.RBytes(), BytesWritten: dstRepository.WBytes()},
+	}, nil
 }
 
 // We don't want to go through cached, if we need to refresh the state call

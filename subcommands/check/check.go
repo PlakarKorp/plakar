@@ -19,12 +19,14 @@ package check
 import (
 	"encoding/hex"
 	"fmt"
+	"time"
 
 	"github.com/PlakarKorp/kloset/locate"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/exitcodes"
+	"github.com/PlakarKorp/plakar/reporting/v2"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -113,6 +115,8 @@ func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 	}
 	defer checkCache.Close()
 
+	var ccr reporting.ChecksReport
+
 	// Each snapshot's Check emits its own "check" workflow, so the UI shows one
 	// progress view per snapshot; a run-spanning emitter would collapse them.
 	var failures int
@@ -136,14 +140,26 @@ func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 			}
 		}
 
+		snapStart := time.Now()
+		rbefore, wbefore := repo.RBytes(), repo.WBytes()
+
 		if err := snap.Check(pathname, opts); err != nil {
 			failed = true
 		}
 
 		if failed {
+			ccr.Errors++
 			failures++
 		}
 
+		ccr.Checks = append(ccr.Checks, reporting.CheckReport{
+			SnapshotID: snap.Header.Identifier[:],
+			Took:       time.Since(snapStart),
+			Store: reporting.StoreIO{
+				BytesRead:    repo.RBytes() - rbefore,
+				BytesWritten: repo.WBytes() - wbefore,
+			},
+		})
 		snap.Close()
 	}
 
@@ -154,6 +170,11 @@ func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 		}
 		return exitcodes.IntegrityFailure, fmt.Errorf("check failed for %d %s",
 			failures, snapshots)
+	}
+
+	_ = reporting.Report{
+		Type:  "check",
+		Check: &ccr,
 	}
 
 	return 0, nil
