@@ -30,6 +30,7 @@ import (
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/reporting/v2"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/dustin/go-humanize"
@@ -269,6 +270,13 @@ func (cmd *Prune) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 		return 0, nil
 	}
 
+	var mx sync.Mutex
+	var rp reporting.PruneReport
+	_ = reporting.Report{
+		Type:  "prune",
+		Prune: &rp,
+	}
+
 	errors := 0
 	wg := sync.WaitGroup{}
 	for _, snap := range toDelete {
@@ -277,10 +285,14 @@ func (cmd *Prune) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 			defer wg.Done()
 			if err := repo.DeleteSnapshot(snapshotID); err != nil {
 				ctx.GetLogger().Error("%s", err)
+				rp.Errors++
 				errors++
 				return
 			}
 			ctx.GetLogger().Info("prune: removal of %x completed successfully", snapshotID[:4])
+			mx.Lock()
+			rp.SnapshotIDs = append(rp.SnapshotIDs, snapshotID[:])
+			mx.Unlock()
 		}(snap)
 	}
 	wg.Wait()
