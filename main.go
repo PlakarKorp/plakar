@@ -243,6 +243,19 @@ func entryPoint() int {
 		fmt.Fprintf(os.Stderr, "%s: command not found: %s\n", progName(), cmdArgs[0])
 		return 1
 	}
+
+	if c := cmd.CobraCommand(); c != nil {
+		// matches subcommands.ParseCobra()
+		c.Flags().SetInterspersed(false)
+		if subcommands.HasHelpOpt(c.Flags(), args) {
+			if err := subcommands.SubcommandUsage(os.Stdout, root, cmdPath); err != nil {
+				fmt.Fprintf(os.Stderr, "%s: %s\n", progName(), err)
+				return 1
+			}
+			return 0
+		}
+	}
+
 	if cmd.GetFlags()&subcommands.Quiet != 0 {
 		opt_quiet = true
 	}
@@ -481,13 +494,6 @@ func entryPoint() int {
 
 	t0 := time.Now()
 	if err := cmd.Parse(ctx, args); err != nil {
-		if errors.Is(err, pflag.ErrHelp) {
-			if err := subcommands.SubcommandUsage(os.Stdout, root, cmdPath); err != nil {
-				logger.Stderr("%s: %s\n", progName(), err)
-				return 1
-			}
-			return 0
-		}
 		logger.Stderr("%s: %s\n", progName(), err)
 		var usage subcommands.ErrUsage
 		if errors.As(err, &usage) {
