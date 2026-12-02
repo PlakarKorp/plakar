@@ -166,8 +166,8 @@ type ContentProps = Pick<
 
 function Content({ icon, label, altText, iconNotification }: ContentProps) {
   return (
-    <div className="flex flex-1 items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
+    <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         {(icon || iconNotification) && (
           <span className="relative flex items-center justify-center">
             {icon && <Icon type={icon} size="md" />}

@@ -30,7 +30,7 @@ export function SegmentBar({ segments, className }: SegmentBarProps) {
         const label = `${segment.label}: ${segment.value.toLocaleString("en-US")}`;
 
         return (
-          <Tooltip key={segment.label} label={label}>
+          <Tooltip key={segment.label} label={label} excludeFromTabOrder>
             <span
               role="img"
               aria-label={label}
