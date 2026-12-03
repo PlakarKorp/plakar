@@ -18,6 +18,11 @@ type TooltipProps = {
   closeDelay?: number;
   isOpen?: boolean;
   triggerRef?: RefObject<Element | null>;
+  /**
+   * Keeps the trigger out of the tab order, for marks that only illustrate
+   * figures given elsewhere: the tooltip still opens on hover.
+   */
+  excludeFromTabOrder?: boolean;
 };
 
 export function Tooltip({
@@ -29,10 +34,13 @@ export function Tooltip({
   closeDelay = 200,
   isOpen,
   triggerRef,
+  excludeFromTabOrder,
 }: TooltipProps) {
   return (
     <RATooltipTrigger delay={delay} closeDelay={closeDelay} isOpen={isOpen}>
-      <RAFocusable>{children}</RAFocusable>
+      <RAFocusable excludeFromTabOrder={excludeFromTabOrder}>
+        {children}
+      </RAFocusable>
 
       <RATooltip
         className="bg-foreground-black text-on-brand rounded-lg px-3 py-2 shadow-md"
