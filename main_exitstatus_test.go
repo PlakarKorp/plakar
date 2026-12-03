@@ -106,6 +106,6 @@ func TestEntryPointFailedStateRebuildExitsNonZero(t *testing.T) {
 		status, stdout, stderr := runEntryPoint(t, argv...)
 		require.Equal(t, exitcodes.CachedVersionMismatch, status, "%v: stdout=%s\nstderr=%s", args, stdout, stderr)
 		require.Contains(t, stderr, cached.ErrWrongVersion.Error())
-		require.Contains(t, stderr, "plakar cached stop")
+		require.Contains(t, stderr, "Wait for cached teardown and retry.")
 	}
 }

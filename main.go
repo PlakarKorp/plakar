@@ -540,8 +540,7 @@ func entryPoint() int {
 
 		logger.Stderr("%s: %s\n", progName(), utils.SanitizeText(err.Error()))
 		if errors.Is(err, cached.ErrWrongVersion) {
-			logger.Stderr("To stop the current cached, run:")
-			logger.Stderr("\t$ plakar cached stop")
+			logger.Stderr("Wait for cached teardown and retry.")
 		}
 	}
 
