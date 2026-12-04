@@ -187,9 +187,14 @@ type planEntry struct {
 }
 
 func (cmd *Prune) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
+	status, _, err := cmd.ExecuteReport(ctx, repo)
+	return status, err
+}
+
+func (cmd *Prune) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	_, reasons, err := locate.Match(repo, cmd.LocateOptions)
 	if err != nil {
-		return 1, err
+		return 1, nil, err
 	}
 
 	toDelete := make([]objects.MAC, 0, len(reasons))
@@ -263,16 +268,16 @@ func (cmd *Prune) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 					e.action, e.prefix, r.Rule, r.Bucket, r.Rank, r.Cap)
 			}
 		}
-		return 0, nil
+		return 0, nil, nil
 	}
 
 	if len(toDelete) == 0 {
-		return 0, nil
+		return 0, nil, nil
 	}
 
 	var mx sync.Mutex
 	var rp reporting.PruneReport
-	_ = reporting.Report{
+	report := &reporting.Report{
 		Type:  "prune",
 		Prune: &rp,
 	}
@@ -298,8 +303,8 @@ func (cmd *Prune) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 	wg.Wait()
 
 	if errors != 0 {
-		return 1, fmt.Errorf("failed to remove %d snapshots", errors)
+		return 1, report, fmt.Errorf("failed to remove %d snapshots", errors)
 	}
 
-	return 0, nil
+	return 0, report, nil
 }

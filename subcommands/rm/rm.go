@@ -81,13 +81,18 @@ func (cmd *Rm) Parse(ctx *appcontext.AppContext, args []string) error {
 }
 
 func (cmd *Rm) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
+	status, _, err := cmd.ExecuteReport(ctx, repo)
+	return status, err
+}
+
+func (cmd *Rm) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	opts := *cmd.LocateOptions
 	if len(opts.Filters.IDs) > 0 {
 		ids := make([]string, 0, len(opts.Filters.IDs))
 		for _, prefix := range opts.Filters.IDs {
 			id, err := locate.LocateSnapshotByPrefix(repo, prefix)
 			if err != nil {
-				return 1, fmt.Errorf("rm: %w", err)
+				return 1, nil, fmt.Errorf("rm: %w", err)
 			}
 			ids = append(ids, hex.EncodeToString(id[:]))
 		}
@@ -96,12 +101,12 @@ func (cmd *Rm) Execute(ctx *appcontext.AppContext, repo *repository.Repository) 
 
 	matches, err := locate.LocateSnapshotIDs(repo, &opts)
 	if err != nil {
-		return 1, err
+		return 1, nil, err
 	}
 
 	if len(matches) == 0 {
 		ctx.GetLogger().Info("rm: no snapshots matched the selection")
-		return 0, nil
+		return 0, nil, nil
 	}
 
 	// plan
@@ -160,26 +165,26 @@ func (cmd *Rm) Execute(ctx *appcontext.AppContext, repo *repository.Repository) 
 		for _, e := range entries {
 			fmt.Fprintf(ctx.Stdout, "%s\n", e.prefix)
 		}
-		return 0, nil
+		return 0, nil, nil
 	}
 
 	repo.NoStateToLocalDisk = true
 
 	var rp reporting.RmReport
 
-	_ = reporting.Report{
+	report := &reporting.Report{
 		Type: "rm",
 		Rm:   &rp,
 	}
 
 	if err := repo.DeleteSnapshots(matches); err != nil {
 		rp.Errors = 1
-		return 1, fmt.Errorf("failed to remove %d snapshots: %w", len(matches), err)
+		return 1, report, fmt.Errorf("failed to remove %d snapshots: %w", len(matches), err)
 	}
 	for _, snapshotID := range matches {
 		ctx.GetLogger().Info("rm: removal of %x completed successfully", snapshotID[:4])
 		rp.SnapshotIDs = append(rp.SnapshotIDs, snapshotID[:])
 	}
 
-	return 0, nil
+	return 0, report, nil
 }
