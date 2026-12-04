@@ -1,50 +1,120 @@
 package reporting
 
-import (
-	"time"
+import "time"
 
-	"github.com/PlakarKorp/kloset/logging"
-	"github.com/PlakarKorp/kloset/repository"
-	"github.com/PlakarKorp/kloset/snapshot/header"
-	"github.com/PlakarKorp/kloset/connectors/storage"
-)
+// These report shapes mirror the relevant subset of plakman's reporting package.
+// plaklet emits them as the raw JSON payload of a ReplyReport; the control plane
+// unmarshals them into its own reporting.Report. Keep the JSON tags aligned with
+// plakman/reporting.
 
-type TaskStatus string
-type TaskErrorCode uint32
-
-const (
-	StatusOK      TaskStatus = "OK"
-	StatusWarning TaskStatus = "WARNING"
-	StatusFailed  TaskStatus = "FAILURE"
-)
-
-type ReportSnapshot struct {
-	header.Header
+type StoreIO struct {
+	BytesRead    int64 `json:"bytes_read"`
+	BytesWritten int64 `json:"bytes_written"`
 }
 
-type ReportRepository struct {
-	Name    string                `json:"name"`
-	Storage storage.Configuration `json:"storage"`
+type BackupContent struct {
+	Files       uint64 `json:"files"`
+	Directories uint64 `json:"directories"`
+	Symlinks    uint64 `json:"symlinks"`
+	Devices     uint64 `json:"devices"`
+	Pipes       uint64 `json:"pipes"`
+	Sockets     uint64 `json:"sockets"`
 }
 
-type ReportTask struct {
-	Type         string        `json:"type"`
-	Name         string        `json:"name"`
-	StartTime    time.Time     `json:"start_time"`
-	Duration     time.Duration `json:"duration"`
-	Status       TaskStatus    `json:"status"`
-	ErrorCode    TaskErrorCode `json:"error_code"`
-	ErrorMessage string        `json:"error_message"`
+type BackupReport struct {
+	SnapshotID           []byte        `json:"snapshot_id"`
+	SnapshotCreationTime time.Time     `json:"snapshot_creation_time"`
+	Took                 time.Duration `json:"took"`
+	Name                 string        `json:"name"`
+	Origin               string        `json:"origin"`
+	Root                 string        `json:"root"`
+	Size                 int           `json:"size"`
+	Items                int           `json:"items"`
+	Tags                 []string      `json:"tags"`
+	Environment          string        `json:"environment"`
+	Category             string        `json:"category"`
+	Dataset              string        `json:"dataset"`
+	DataClasses          []string      `json:"data_classes"`
+	LogicalSize          uint64        `json:"logical_size"`
+	Content              BackupContent `json:"content"`
+	Errors               int           `json:"errors"`
+	Store                StoreIO       `json:"store"`
+	URN                  string        `json:"urn"`
+	URNID                string        `json:"urnid"`
 }
 
+type CheckReport struct {
+	SnapshotID []byte        `json:"snapshot_id"`
+	Took       time.Duration `json:"took"`
+	Store      StoreIO       `json:"store"`
+}
+
+type ChecksReport struct {
+	Took        time.Duration `json:"took"`
+	LogicalSize uint64        `json:"logical_size"`
+	Errors      uint64        `json:"errors"`
+	Checks      []CheckReport `json:"checks"`
+}
+
+type RestoreReport struct {
+	SnapshotID  []byte        `json:"snapshot_id"`
+	Took        time.Duration `json:"took"`
+	LogicalSize uint64        `json:"logical_size"`
+	Content     BackupContent `json:"content"`
+	Errors      uint64        `json:"errors"`
+	Store       StoreIO       `json:"store"`
+}
+
+type SyncIO struct {
+	Origin StoreIO `json:"origin"`
+	Target StoreIO `json:"target"`
+}
+
+type SyncReport struct {
+	SnapshotID           []byte        `json:"snapshot_id"`
+	SnapshotCreationTime time.Time     `json:"snapshot_creation_time"`
+	Took                 time.Duration `json:"took"`
+	Name                 string        `json:"name"`
+	SourceOrigin         string        `json:"source_origin"`
+	Root                 string        `json:"root"`
+	Size                 int           `json:"size"`
+	Items                int           `json:"items"`
+	Tags                 []string      `json:"tags"`
+	Environment          string        `json:"environment"`
+	Category             string        `json:"category"`
+	Dataset              string        `json:"dataset"`
+	DataClasses          []string      `json:"data_classes"`
+	LogicalSize          uint64        `json:"logical_size"`
+	Content              BackupContent `json:"content"`
+	Origin               StoreIO       `json:"origin"`
+	Target               StoreIO       `json:"target"`
+}
+
+type SyncsReport struct {
+	Took        time.Duration `json:"took"`
+	LogicalSize uint64        `json:"logical_size"`
+	Errors      uint64        `json:"errors"`
+	Syncs       []SyncReport  `json:"syncs"`
+}
+
+type RmReport struct {
+	Errors      uint64   `json:"errors"`
+	SnapshotIDs [][]byte `json:"snapshot_ids"`
+}
+
+type PruneReport struct {
+	Errors      uint64   `json:"errors"`
+	SnapshotIDs [][]byte `json:"snapshot_ids"`
+}
+
+// Report is the top-level object carried by a ReplyReport. Exactly one of the
+// operation-specific fields is set, matching Type.
 type Report struct {
-	Timestamp  time.Time         `json:"timestamp"`
-	Task       *ReportTask       `json:"report_task,omitempty"`
-	Repository *ReportRepository `json:"report_repository,omitempty"`
-	Snapshot   *ReportSnapshot   `json:"report_snapshot,omitempty"`
-
-	repo     *repository.Repository `json:"-"`
-	logger   *logging.Logger        `json:"-"`
-	reporter chan *Report           `json:"-"`
-	ignore   bool                   `json:"-"`
+	Type    string         `json:"type"`
+	Backup  *BackupReport  `json:"backup,omitempty"`
+	Check   *ChecksReport  `json:"check,omitempty"`
+	Restore *RestoreReport `json:"restore,omitempty"`
+	Sync    *SyncsReport   `json:"sync,omitempty"`
+	Rm      *RmReport      `json:"rm,omitempty"`
+	Prune   *PruneReport   `json:"prune,omitempty"`
 }

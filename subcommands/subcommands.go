@@ -9,7 +9,7 @@ import (
 
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/appcontext"
-	"github.com/PlakarKorp/plakar/reporting/v2"
+	"github.com/PlakarKorp/plakar/reporting"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
