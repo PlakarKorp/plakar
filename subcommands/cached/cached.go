@@ -199,28 +199,17 @@ func (cmd *Cached) reportsWorker(ctx context.Context, appCtx *appcontext.AppCont
 		case <-ctx.Done():
 			return
 		case <-timer.C:
-			cmd.flushReports(appCtx, db)
+			cmd.flushReports(ctx, appCtx, db)
 			timer.Reset(interval)
 		}
 	}
 }
 
-func (cmd *Cached) flushReports(appCtx *appcontext.AppContext, db *reporting.Store) {
+func (cmd *Cached) flushReports(ctx context.Context, appCtx *appcontext.AppContext, db *reporting.Store) {
 	const deletionPeriod = 30 * 24 * time.Hour
 
-	rep, err := db.GetUnsentReports()
-	if err != nil {
-		appCtx.GetLogger().Error("reports worker failed to get reports: %s", err)
-		return
-	}
-
-	for _, r := range rep {
-		fmt.Printf("%s\n", r.Payload)
-		// Send them
-	}
-
-	if err := db.MarkAsSent(rep); err != nil {
-		appCtx.GetLogger().Error("reports worker failed to mark as sent: %s", err)
+	if err := db.SendReportEntries(ctx, appCtx); err != nil && !errors.Is(err, context.Canceled) {
+		appCtx.GetLogger().Error("reports worker failed: %s", err)
 	}
 
 	if err := db.DeleteOlderThan(time.Now().Add(-deletionPeriod)); err != nil {

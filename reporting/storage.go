@@ -65,9 +65,10 @@ func (s *Store) StoreReport(report *Report) error {
 	return nil
 }
 
-func (s *Store) GetUnsentReports() ([]*DBReport, error) {
+func (s *Store) GetUnsentReports(batchSize int) ([]*DBReport, error) {
 	// Get oldest first
-	rows, err := s.db.Query("SELECT id, payload, timestamp, type FROM reports WHERE sent = 0 ORDER BY id ASC;")
+	query := "SELECT id, payload, timestamp, type FROM reports WHERE sent = 0 ORDER BY id ASC LIMIT ?;"
+	rows, err := s.db.Query(query, batchSize)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query db: %w", err)
 	}
@@ -102,7 +103,7 @@ func (s *Store) GetUnsentReports() ([]*DBReport, error) {
 	return res, nil
 }
 
-func (s *Store) MarkAsSent(reports []*DBReport) error {
+func (s *Store) markAsSent(reports []*DBReport) error {
 	ids := make([]any, 0, len(reports))
 	placeholders := make([]string, 0, len(reports))
 	for i := range reports {
