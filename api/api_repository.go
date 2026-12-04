@@ -378,17 +378,31 @@ func (ui *uiserver) repositoryLocatePathname(w http.ResponseWriter, r *http.Requ
 			return err
 		}
 
-		if importerType != "" && !strings.EqualFold(snap.Header.GetSource(0).Importer.Type, importerType) {
+		types := make([]string, 0, len(snap.Header.Sources))
+		origins := make([]string, 0, len(snap.Header.Sources))
+		directories := make([]string, 0, len(snap.Header.Sources))
+		for _, source := range snap.Header.Sources {
+			types = append(types, source.Importer.Type)
+			origins = append(origins, source.Importer.Origin)
+			directories = append(directories, source.Importer.Directory)
+		}
+		found := func(slice []string, input string) bool {
+			return slices.ContainsFunc(slice, func(value string) bool {
+				return strings.EqualFold(value, input)
+			})
+		}
+
+		if importerType != "" && !found(types, importerType) {
 			snap.Close()
 			continue
 		}
 
-		if importerOrigin != "" && !strings.EqualFold(snap.Header.GetSource(0).Importer.Origin, importerOrigin) {
+		if importerOrigin != "" && !found(origins, importerOrigin) {
 			snap.Close()
 			continue
 		}
 
-		if importerDirectory != "" && !strings.EqualFold(snap.Header.GetSource(0).Importer.Directory, importerDirectory) {
+		if importerDirectory != "" && !found(directories, importerDirectory) {
 			snap.Close()
 			continue
 		}
