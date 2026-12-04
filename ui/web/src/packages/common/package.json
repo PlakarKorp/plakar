@@ -38,7 +38,7 @@
     "@types/react": "^19.3.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
-    "eslint": "^10.14.0",
+    "eslint": "^10.15.0",
     "postal-mime": "^4.2.1",
     "pretty-bytes": "^7.2.0",
     "react": "^19.3.1",
