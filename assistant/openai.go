@@ -45,7 +45,7 @@ func newOpenAIBackend(model, apiKey, baseURL string, tools []toolSpec) *openaiBa
 		// A tool without parameters still gets an empty properties map:
 		// LM Studio rejects a function schema without one as having no
 		// parameters at all.
-		parameters := make(map[string]any, len(tool.Schema)+1)
+		parameters := make(map[string]any, len(tool.Schema))
 		for key, value := range tool.Schema {
 			parameters[key] = value
 		}
