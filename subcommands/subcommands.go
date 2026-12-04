@@ -9,6 +9,7 @@ import (
 
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/reporting/v2"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -40,6 +41,11 @@ type Subcommand interface {
 	GetRepositorySecret() []byte
 	GetFlags() CommandFlags
 	setFlags(CommandFlags)
+}
+
+// Reporter is implemented by commands that produce a report.
+type Reporter interface {
+	ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error)
 }
 
 type SubcommandBase struct {
