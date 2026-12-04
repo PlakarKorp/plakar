@@ -29,7 +29,6 @@ import (
 	"github.com/PlakarKorp/plakar/cookies"
 	"github.com/PlakarKorp/plakar/exitcodes"
 	"github.com/PlakarKorp/plakar/subcommands"
-	"github.com/PlakarKorp/plakar/task"
 	"github.com/PlakarKorp/plakar/ui"
 	jsonui "github.com/PlakarKorp/plakar/ui/json"
 	"github.com/PlakarKorp/plakar/ui/stdio"
@@ -525,13 +524,19 @@ func entryPoint() int {
 		if err != nil {
 			err = fmt.Errorf("failed to rebuild state: %w", err)
 		} else {
-			status, err = task.RunCommand(ctx, cmd, repo, "@agentless")
+			status, err = cmd.Execute(ctx, repo)
+
 		}
 	} else {
-		status, err = task.RunCommand(ctx, cmd, repo, "@agentless")
+		status, err = cmd.Execute(ctx, repo)
 	}
 
 	t1 := time.Since(t0)
+
+	// An error is a failure even when the command forgot to say so;
+	if err != nil && status == 0 {
+		status = exitcodes.Failure
+	}
 
 	if err != nil {
 		if errors.Is(err, context.Canceled) && ctx.Err() != nil {
