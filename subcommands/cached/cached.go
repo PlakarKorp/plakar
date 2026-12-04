@@ -17,6 +17,7 @@
 package cached
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -37,6 +38,7 @@ import (
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/cached"
 	"github.com/PlakarKorp/plakar/exitcodes"
+	"github.com/PlakarKorp/plakar/reporting/v2"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/google/uuid"
@@ -180,6 +182,52 @@ func (cmd *Cached) Watcher(listener net.Listener) {
 	}
 }
 
+func (cmd *Cached) reportsWorker(ctx context.Context, appCtx *appcontext.AppContext) {
+	db, err := reporting.OpenReportDB(appCtx.CacheDir)
+	if err != nil {
+		appCtx.GetLogger().Error("failed to open reports db: %s", err)
+		return
+	}
+	defer db.Close()
+
+	const interval = 2 * time.Second
+	timer := time.NewTimer(interval)
+	defer timer.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+			cmd.flushReports(appCtx, db)
+			timer.Reset(interval)
+		}
+	}
+}
+
+func (cmd *Cached) flushReports(appCtx *appcontext.AppContext, db *reporting.Store) {
+	const deletionPeriod = 30 * 24 * time.Hour
+
+	rep, err := db.GetUnsentReports()
+	if err != nil {
+		appCtx.GetLogger().Error("reports worker failed to get reports: %s", err)
+		return
+	}
+
+	for _, r := range rep {
+		fmt.Printf("%s\n", r.Payload)
+		// Send them
+	}
+
+	if err := db.MarkAsSent(rep); err != nil {
+		appCtx.GetLogger().Error("reports worker failed to mark as sent: %s", err)
+	}
+
+	if err := db.DeleteOlderThan(time.Now().Add(-deletionPeriod)); err != nil {
+		appCtx.GetLogger().Error("reports worker failed to delete older reports: %s", err)
+	}
+}
+
 func (cmd *Cached) ListenAndServe(ctx *appcontext.AppContext) error {
 	// A stat failure surfaces when binding.
 	if runtime.GOOS != "windows" {
@@ -212,6 +260,17 @@ func (cmd *Cached) ListenAndServe(ctx *appcontext.AppContext) error {
 		listener.Close()
 		return fmt.Errorf("failed to restrict the socket: %w", err)
 	}
+
+	// Start the reports worker.
+	wctx, cancel := context.WithCancel(ctx)
+	wg := sync.WaitGroup{}
+	wg.Go(func() { cmd.reportsWorker(wctx, ctx) })
+
+	defer func() {
+		// when we exit, signal the reports worker that we stop and wait for it
+		cancel()
+		wg.Wait()
+	}()
 
 	go cmd.Watcher(listener)
 
