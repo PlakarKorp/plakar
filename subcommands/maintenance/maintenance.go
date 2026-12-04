@@ -72,18 +72,18 @@ func (cmd *Maintenance) updateCache(ctx *appcontext.AppContext, cache *caching.M
 
 	for snapshotID, err := range cmd.repository.ListSnapshots() {
 		if err != nil {
-			return err
+			return fmt.Errorf("list snapshots: %w", err)
 		}
 		wg.Go(func() error {
 			snapshot, err := snapshot.Load(cmd.repository, snapshotID)
 			if err != nil {
-				return err
+				return fmt.Errorf("load snapshot %x: %w", snapshotID, err)
 			}
 			defer snapshot.Close()
 
 			ok, err := cache.HasSnapshot(snapshotID)
 			if err != nil {
-				return err
+				return fmt.Errorf("check cache for snapshot %x: %w", snapshotID, err)
 			}
 
 			if ok {
@@ -92,20 +92,20 @@ func (cmd *Maintenance) updateCache(ctx *appcontext.AppContext, cache *caching.M
 
 			iter, err := snapshot.ListPackfiles()
 			if err != nil {
-				return err
+				return fmt.Errorf("list packfiles for snapshot %x: %w", snapshotID, err)
 			}
 
 			for packfile, err := range iter {
 				if err != nil {
-					return err
+					return fmt.Errorf("iterate on packfiles for snapshot %x: %w", snapshotID, err)
 				}
 
 				if err := ctx.Err(); err != nil {
-					return err
+					return fmt.Errorf("interrupted iterating on packfiles for snapshot %x: %w", snapshotID, err)
 				}
 
 				if err := cache.PutPackfile(snapshotID, packfile); err != nil {
-					return err
+					return fmt.Errorf("write packfile %x to cache for snapshot %x: %w", packfile, snapshotID, err)
 				}
 			}
 

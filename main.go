@@ -56,6 +56,7 @@ import (
 	_ "github.com/PlakarKorp/plakar/subcommands/login"
 	_ "github.com/PlakarKorp/plakar/subcommands/ls"
 	_ "github.com/PlakarKorp/plakar/subcommands/maintenance"
+	_ "github.com/PlakarKorp/plakar/subcommands/mcp"
 	_ "github.com/PlakarKorp/plakar/subcommands/mount"
 	_ "github.com/PlakarKorp/plakar/subcommands/pkg"
 	_ "github.com/PlakarKorp/plakar/subcommands/prune"
@@ -540,8 +541,7 @@ func entryPoint() int {
 
 		logger.Stderr("%s: %s\n", progName(), utils.SanitizeText(err.Error()))
 		if errors.Is(err, cached.ErrWrongVersion) {
-			logger.Stderr("To stop the current cached, run:")
-			logger.Stderr("\t$ plakar cached stop")
+			logger.Stderr("Wait for cached teardown and retry.")
 		}
 	}
 
