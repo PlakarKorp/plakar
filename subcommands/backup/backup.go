@@ -197,11 +197,11 @@ func (cmd *Backup) wantsFilesystemSummary(ctx *appcontext.AppContext, flags loca
 }
 
 func (cmd *Backup) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
-	ret, err, _, _ := cmd.DoBackup(ctx, repo)
-	return ret, err
+	status, _, err := cmd.ExecuteReport(ctx, repo)
+	return status, err
 }
 
-func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Repository) (int, error, objects.MAC, error) {
+func (cmd *Backup) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	emitter := repo.Emitter("import")
 	defer emitter.Close()
 
@@ -240,10 +240,10 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 		if strings.HasPrefix(scanDir, "@") {
 			remote, ok := ctx.Config.GetSource(scanDir[1:])
 			if !ok {
-				return 1, fmt.Errorf("could not resolve importer: %s", scanDir), objects.MAC{}, nil
+				return 1, nil, fmt.Errorf("could not resolve importer: %s", scanDir)
 			}
 			if _, ok := remote["location"]; !ok {
-				return 1, fmt.Errorf("could not resolve importer location: %s", scanDir), objects.MAC{}, nil
+				return 1, nil, fmt.Errorf("could not resolve importer location: %s", scanDir)
 			} else {
 				// inherit all the options -- but the ones
 				// specified in the command line takes the
@@ -263,7 +263,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 
 		excludes := exclude.NewRuleSet()
 		if err := excludes.AddRulesFromArray(cmd.Excludes); err != nil {
-			return 1, fmt.Errorf("failed to setup exclude rules: %w", err), objects.MAC{}, nil
+			return 1, nil, fmt.Errorf("failed to setup exclude rules: %w", err)
 		}
 
 		importerOpts := ctx.ImporterOpts()
@@ -272,7 +272,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 
 		imp, err := importer.NewImporter(ctx.GetInner(), importerOpts, cmdOptsCopy)
 		if err != nil {
-			return 1, fmt.Errorf("failed to create an importer for %s: %s", scanDir, err), objects.MAC{}, nil
+			return 1, nil, fmt.Errorf("failed to create an importer for %s: %s", scanDir, err)
 		}
 		defer imp.Close(ctx)
 
@@ -287,7 +287,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 		if cmd.wantsFilesystemSummary(ctx, imp.Flags()) {
 			imp, err := importer.NewImporter(ctx.GetInner(), importerOpts, cmdOptsCopy)
 			if err != nil {
-				return 1, fmt.Errorf("failed to create an importer for %s: %s", scanDir, err), objects.MAC{}, nil
+				return 1, nil, fmt.Errorf("failed to create an importer for %s: %s", scanDir, err)
 			}
 			defer imp.Close(ctx)
 			sourcesPerOrigForStats[importerKey] = append(sourcesPerOrigForStats[importerKey], imp)
@@ -296,7 +296,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 
 	// XXX - until we unlock multi-source
 	if len(sourcesPerOrig) != 1 {
-		return 1, fmt.Errorf("multi-source backup not supported yet"), objects.MAC{}, nil
+		return 1, nil, fmt.Errorf("multi-source backup not supported yet")
 	}
 
 	if cmd.PackfileTempStorage == "memory" {
@@ -304,7 +304,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 	} else {
 		tmpDir, err := os.MkdirTemp(cmd.PackfileTempStorage, "plakar-backup-"+repo.Configuration().RepositoryID.String()+"-*")
 		if err != nil {
-			return 1, err, objects.NilMac, nil
+			return 1, nil, err
 		}
 		cmd.PackfileTempStorage = tmpDir
 		defer os.RemoveAll(cmd.PackfileTempStorage)
@@ -312,13 +312,13 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 
 	// Execute pre-backup hook
 	if err := executeHook(ctx, cmd.PreHook); err != nil {
-		return 1, fmt.Errorf("pre-backup hook failed: %w", err), objects.MAC{}, nil
+		return 1, nil, fmt.Errorf("pre-backup hook failed: %w", err)
 	}
 
 	snap, err := snapshot.Create(repo, repository.DefaultType, cmd.PackfileTempStorage, objects.NilMac, opts)
 	if err != nil {
 		ctx.GetLogger().Error("%s", err)
-		return 1, err, objects.MAC{}, nil
+		return 1, nil, err
 	}
 	defer snap.Close()
 
@@ -330,14 +330,14 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 	for key, sourceImporters := range sourcesPerOrig {
 		source, err := snapshot.NewSource(repo.AppContext(), sourceImporters...)
 		if err != nil {
-			return 1, err, objects.NilMac, nil
+			return 1, nil, err
 		}
 
 		if cmd.DryRun {
 			if err := dryrun(ctx, source, emitter); err != nil {
-				return 1, err, objects.MAC{}, nil
+				return 1, nil, err
 			}
-			return 0, nil, objects.MAC{}, nil
+			return 0, nil, nil
 		}
 
 		var parentVFS *vfs.Filesystem
@@ -358,7 +358,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 				},
 			})
 			if err != nil {
-				return 1, nil, objects.MAC{}, err
+				return 1, nil, err
 			}
 
 			if len(parentID) != 0 {
@@ -380,7 +380,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 		if cmd.wantsFilesystemSummary(ctx, source.Flags()) {
 			source, err := snapshot.NewSource(repo.AppContext(), sourcesPerOrigForStats[key]...)
 			if err != nil {
-				return 1, err, objects.NilMac, nil
+				return 1, nil, err
 			}
 
 			go func() {
@@ -400,7 +400,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 			if err := executeHook(ctx, cmd.FailHook); err != nil {
 				ctx.GetLogger().Warn("post-backup fail hook failed: %s", err)
 			}
-			return 1, fmt.Errorf("failed to backup source: %w", err), objects.MAC{}, nil
+			return 1, nil, fmt.Errorf("failed to backup source: %w", err)
 		}
 	}
 
@@ -409,13 +409,13 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 		if err := executeHook(ctx, cmd.FailHook); err != nil {
 			ctx.GetLogger().Warn("post-backup fail hook failed: %s", err)
 		}
-		return 1, fmt.Errorf("failed to commit snapshot: %w", err), objects.MAC{}, nil
+		return 1, nil, fmt.Errorf("failed to commit snapshot: %w", err)
 	}
 
 	if cmd.OptCheck {
 		_, err := cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, ctx.StoreConfig, false)
 		if err != nil {
-			return 1, fmt.Errorf("failed to rebuild state: %w", err), objects.MAC{}, nil
+			return 1, nil, fmt.Errorf("failed to rebuild state: %w", err)
 		}
 
 		checkOptions := &snapshot.CheckOptions{
@@ -424,13 +424,13 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 
 		checkSnap, err := snapshot.Load(repo, snap.Header.Identifier)
 		if err != nil {
-			return 1, fmt.Errorf("failed to load snapshot: %w", err), objects.MAC{}, nil
+			return 1, nil, fmt.Errorf("failed to load snapshot: %w", err)
 		}
 		defer checkSnap.Close()
 
 		checkCache, err := ctx.GetCache().Check()
 		if err != nil {
-			return 1, err, objects.MAC{}, nil
+			return 1, nil, err
 		}
 		defer checkCache.Close()
 
@@ -440,23 +440,13 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 			if err := executeHook(ctx, cmd.FailHook); err != nil {
 				ctx.GetLogger().Warn("post-backup fail hook failed: %s", err)
 			}
-			return 1, fmt.Errorf("failed to check snapshot: %w", err), objects.MAC{}, nil
+			return 1, nil, fmt.Errorf("failed to check snapshot: %w", err)
 		}
 	}
 
 	// Execute post-backup hook
 	if err := executeHook(ctx, cmd.PostHook); err != nil {
 		ctx.GetLogger().Warn("post-backup hook failed: %s", err)
-	}
-
-	totalErrors := uint64(0)
-	for i := 0; i < len(snap.Header.Sources); i++ {
-		s := snap.Header.GetSource(i)
-		totalErrors += s.Summary.Directory.Errors + s.Summary.Below.Errors
-	}
-	var warning error
-	if totalErrors > 0 {
-		warning = fmt.Errorf("%d errors during backup", totalErrors)
 	}
 
 	src := snap.Header.GetSource(0)
@@ -493,12 +483,12 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 		Errors: int(src.Summary.Directory.Errors + src.Summary.Below.Errors),
 	}
 
-	_ = reporting.Report{
+	report := &reporting.Report{
 		Type:   "backup",
 		Backup: &br,
 	}
 
-	return 0, nil, snap.Header.Identifier, warning
+	return 0, report, nil
 }
 
 func executeHook(ctx *appcontext.AppContext, hook string) error {

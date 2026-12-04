@@ -29,7 +29,7 @@ func TestCov80BackupParseExplicitSourceKept(t *testing.T) {
 }
 
 // TestCov80BackupParseOptsFlag exercises the -o importer options flag, which
-// feeds cmd.Opts and is copied into the per-source options map in DoBackup.
+// feeds cmd.Opts and is copied into the per-source options map in ExecuteReport.
 func TestCov80BackupParseOptsFlag(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
@@ -54,11 +54,11 @@ func TestCov80BackupParseCacheNo(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// DoBackup branches.
+// ExecuteReport branches.
 // ---------------------------------------------------------------------------
 
 // TestCov80BackupCacheNoEndToEnd runs a real backup with -cache no, which skips
-// the vfs parent-lookup branch in DoBackup (the cmd.Cache != "vfs" path).
+// the vfs parent-lookup branch in ExecuteReport (the cmd.Cache != "vfs" path).
 func TestCov80BackupCacheNoEndToEnd(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
@@ -78,7 +78,7 @@ func TestCov80BackupCacheNoEndToEnd(t *testing.T) {
 }
 
 // TestCov80BackupNoProgress runs a backup with -no-progress; this disables the
-// separate stats importer and the FilesystemSummary goroutine in DoBackup.
+// separate stats importer and the FilesystemSummary goroutine in ExecuteReport.
 func TestCov80BackupNoProgress(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
@@ -100,7 +100,7 @@ func TestCov80BackupNoProgress(t *testing.T) {
 
 // TestCov80BackupAtSourceInheritsOptions drives the @source resolution branch
 // where the configured source carries extra options that are inherited into the
-// importer option map (the "for k, v := range remote" loop in DoBackup).
+// importer option map (the "for k, v := range remote" loop in ExecuteReport).
 func TestCov80BackupAtSourceInheritsOptions(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
@@ -142,7 +142,7 @@ func TestCov80BackupDryRunNoProgress(t *testing.T) {
 
 	cmd := &Backup{}
 	require.NoError(t, cmd.Parse(ctx, []string{"-dry-run", "-no-progress", tmpBackupDir}))
-	status, err, _, _ := cmd.DoBackup(ctx, repo)
+	status, _, err := cmd.ExecuteReport(ctx, repo)
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
 
@@ -180,7 +180,7 @@ func TestCov80BackupDryRunSymlinkAndDir(t *testing.T) {
 
 	cmd := &Backup{}
 	require.NoError(t, cmd.Parse(ctx, []string{"-dry-run", "fs:" + src}))
-	status, err, _, _ := cmd.DoBackup(ctx, repo)
+	status, _, err := cmd.ExecuteReport(ctx, repo)
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
 }

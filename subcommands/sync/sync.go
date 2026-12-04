@@ -185,9 +185,14 @@ func (cmd *Sync) Parse(ctx *appcontext.AppContext, args []string) error {
 }
 
 func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
+	status, _, err := cmd.ExecuteReport(ctx, repo)
+	return status, err
+}
+
+func (cmd *Sync) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	storeConfig, err := ctx.Config.GetRepository(cmd.PeerRepositoryLocation)
 	if err != nil {
-		return 1, fmt.Errorf("peer store: %w", err)
+		return 1, nil, fmt.Errorf("peer store: %w", err)
 	}
 
 	delete(storeConfig, "passphrase")
@@ -195,7 +200,7 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 
 	peerStore, peerStoreSerializedConfig, err := storage.Open(ctx.GetInner(), storeConfig)
 	if err != nil {
-		return 1, fmt.Errorf("could not open peer store %s: %w", cmd.PeerRepositoryLocation, err)
+		return 1, nil, fmt.Errorf("could not open peer store %s: %w", cmd.PeerRepositoryLocation, err)
 	}
 	defer peerStore.Close(ctx)
 
@@ -219,16 +224,16 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 
 	peerRepository, err := repository.NewNoRebuild(peerCtx.GetInner(), peerCtx.GetSecret(), peerStore, peerStoreSerializedConfig, true)
 	if err != nil {
-		return 1, fmt.Errorf("could not open peer repository %s: %w", cmd.PeerRepositoryLocation, err)
+		return 1, nil, fmt.Errorf("could not open peer repository %s: %w", cmd.PeerRepositoryLocation, err)
 	}
 
 	if _, err = cached.RebuildStateFromStore(peerCtx, peerRepository.Configuration().RepositoryID, storeConfig, false); err != nil {
-		return 1, fmt.Errorf("failed to rebuild peer repository's state %s: %w", cmd.PeerRepositoryLocation, err)
+		return 1, nil, fmt.Errorf("failed to rebuild peer repository's state %s: %w", cmd.PeerRepositoryLocation, err)
 	}
 
 	if repo.Configuration().RepositoryID == peerRepository.Configuration().RepositoryID {
 		if repo.Origin() == peerRepository.Origin() && repo.Root() == peerRepository.Root() {
-			return 1, fmt.Errorf("cannot synchronize snapshots to the same store")
+			return 1, nil, fmt.Errorf("cannot synchronize snapshots to the same store")
 		}
 
 		ctx.GetLogger().Error("ATTENTION")
@@ -244,13 +249,13 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 		ctx.GetLogger().Error("STEP 2: if no error, recreate your target store using `plakar create` and sync again")
 		ctx.GetLogger().Error("STEP 3: if errors were found, contact support@plakar.io and we will take care of you")
 		ctx.GetLogger().Error("")
-		return 1, fmt.Errorf("cannot synchronize snapshots from cloned stores")
+		return 1, nil, fmt.Errorf("cannot synchronize snapshots from cloned stores")
 	}
 
 	if cmd.PackfileTempStorage != "memory" {
 		tmpDir, err := os.MkdirTemp(cmd.PackfileTempStorage, "plakar-sync-"+repo.Configuration().RepositoryID.String()+"-*")
 		if err != nil {
-			return 1, err
+			return 1, nil, err
 		}
 		cmd.PackfileTempStorage = tmpDir
 		defer os.RemoveAll(cmd.PackfileTempStorage)
@@ -277,7 +282,7 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 		srcRepository = repo
 		dstRepository = peerRepository
 	default:
-		return 1, fmt.Errorf("could not synchronize %s: invalid direction, must be to, from or with", cmd.PeerRepositoryLocation)
+		return 1, nil, fmt.Errorf("could not synchronize %s: invalid direction, must be to, from or with", cmd.PeerRepositoryLocation)
 	}
 
 	srcLocation := srcRepository.Origin()
@@ -288,14 +293,14 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 
 	for objMAC, err := range srcRepository.ListSnapshots() {
 		if err != nil {
-			return 1, err
+			return 1, nil, err
 		}
 		srcSnapshotsMap[objMAC] = struct{}{}
 	}
 
 	for objMAC, err := range dstRepository.ListSnapshots() {
 		if err != nil {
-			return 1, err
+			return 1, nil, err
 		}
 		dstSnapshotsMap[objMAC] = struct{}{}
 	}
@@ -304,12 +309,12 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 
 	srcSnapshotIDs, err := locate.LocateSnapshotIDs(srcRepository, cmd.SrcLocateOptions)
 	if err != nil {
-		return 1, fmt.Errorf("could not locate snapshots in store %s: %s", dstLocation, err)
+		return 1, nil, fmt.Errorf("could not locate snapshots in store %s: %s", dstLocation, err)
 	}
 	if cmd.Direction != "with" {
 		if len(srcSnapshotIDs) == 0 {
 			ctx.GetLogger().Info("No matching snapshot found in store %s", srcLocation)
-			return 0, nil
+			return 0, nil, nil
 		}
 	}
 
@@ -325,7 +330,7 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 	failed := 0
 	for _, snapshotID := range srcSyncList {
 		if err := ctx.Err(); err != nil {
-			return 1, err
+			return 1, nil, err
 		}
 
 		if sr, err := cmd.synchronize(ctx, peerCtx, srcRepository, dstRepository, srcStoreConfig, snapshotID); err != nil {
@@ -344,7 +349,7 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 	if cmd.Direction == "with" {
 		dstSnapshotIDs, err := locate.LocateSnapshotIDs(dstRepository, cmd.SrcLocateOptions)
 		if err != nil {
-			return 1, fmt.Errorf("could not locate snapshots in store %s: %s", dstLocation, err)
+			return 1, nil, fmt.Errorf("could not locate snapshots in store %s: %s", dstLocation, err)
 		}
 
 		srcRepository = peerRepository
@@ -363,7 +368,7 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 
 		for _, snapshotID := range dstSyncList {
 			if err := ctx.Err(); err != nil {
-				return 1, err
+				return 1, nil, err
 			}
 
 			if sr, err := cmd.synchronize(ctx, peerCtx, srcRepository, dstRepository, srcStoreConfig, snapshotID); err != nil {
@@ -379,16 +384,16 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 	}
 
 	ssr.Took = time.Since(start)
-	_ = reporting.Report{
+	report := &reporting.Report{
 		Type: "sync",
 		Sync: &ssr,
 	}
 
 	if failed > 0 {
-		return 1, fmt.Errorf("failed to synchronize %d snapshot(s)", failed)
+		return 1, report, fmt.Errorf("failed to synchronize %d snapshot(s)", failed)
 	}
 
-	return 0, nil
+	return 0, report, nil
 }
 
 func (cmd *Sync) synchronize(ctx, peerCtx *appcontext.AppContext, srcRepository, dstRepository *repository.Repository, srcStoreConfig map[string]string, snapshotID objects.MAC) (*reporting.SyncReport, error) {

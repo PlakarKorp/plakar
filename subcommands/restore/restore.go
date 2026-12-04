@@ -105,6 +105,11 @@ func (cmd *Restore) Parse(ctx *appcontext.AppContext, args []string) error {
 }
 
 func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
+	status, _, err := cmd.ExecuteReport(ctx, repo)
+	return status, err
+}
+
+func (cmd *Restore) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	var snapshots []string
 	if len(cmd.Snapshots) == 0 {
 		locateOptions := locate.NewDefaultLocateOptions()
@@ -119,7 +124,7 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 
 		snapshotIDs, err := locate.LocateSnapshotIDs(repo, locateOptions)
 		if err != nil {
-			return 1, fmt.Errorf("ls: could not fetch snapshots list: %w", err)
+			return 1, nil, fmt.Errorf("ls: could not fetch snapshots list: %w", err)
 		}
 		for _, snapshotID := range snapshotIDs {
 			snapshots = append(snapshots, fmt.Sprintf("%x:", snapshotID))
@@ -140,7 +145,7 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 
 			snapshotIDs, err := locate.LocateSnapshotIDs(repo, locateOptions)
 			if err != nil {
-				return 1, fmt.Errorf("ls: could not fetch snapshots list: %w", err)
+				return 1, nil, fmt.Errorf("ls: could not fetch snapshots list: %w", err)
 			}
 			for _, snapshotID := range snapshotIDs {
 				snapshots = append(snapshots, fmt.Sprintf("%x:%s", snapshotID, path))
@@ -149,13 +154,13 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 	}
 
 	if len(snapshots) == 0 {
-		return 1, fmt.Errorf("no snapshots found")
+		return 1, nil, fmt.Errorf("no snapshots found")
 	} else if len(snapshots) > 1 {
-		return 1, fmt.Errorf("multiple snapshots found, please specify one")
+		return 1, nil, fmt.Errorf("multiple snapshots found, please specify one")
 	}
 
 	if err := executeHook(ctx, cmd.OptPreHook); err != nil {
-		return 1, fmt.Errorf("pre-restore hook failed: %w", err)
+		return 1, nil, fmt.Errorf("pre-restore hook failed: %w", err)
 	}
 
 	exporterConfig := map[string]string{
@@ -164,10 +169,10 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 	if strings.HasPrefix(cmd.Target, "@") {
 		remote, ok := ctx.Config.GetDestination(cmd.Target[1:])
 		if !ok {
-			return 1, fmt.Errorf("could not resolve exporter: %s", cmd.Target)
+			return 1, nil, fmt.Errorf("could not resolve exporter: %s", cmd.Target)
 		}
 		if _, ok := remote["location"]; !ok {
-			return 1, fmt.Errorf("could not resolve exporter location: %s", cmd.Target)
+			return 1, nil, fmt.Errorf("could not resolve exporter location: %s", cmd.Target)
 		} else {
 			exporterConfig = remote
 		}
@@ -181,7 +186,7 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 
 	exporterInstance, err = exporter.NewExporter(ctx.GetInner(), options, exporterConfig)
 	if err != nil {
-		return 1, err
+		return 1, nil, err
 	}
 	defer exporterInstance.Close(ctx)
 
@@ -191,7 +196,7 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 	for _, snapPath := range snapshots {
 		snap, pathname, relative, err := locate.OpenSnapshotByPathRelative(repo, snapPath)
 		if err != nil {
-			return 1, err
+			return 1, nil, err
 		}
 
 		if relative != "" {
@@ -204,7 +209,7 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 
 		err = snap.Export(exporterInstance, pathname, opts)
 		if err != nil {
-			return 1, err
+			return 1, nil, err
 		}
 
 		src := snap.Header.GetSource(0)
@@ -235,12 +240,12 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 		ctx.GetLogger().Warn("post-restore hook failed: %s", err)
 	}
 
-	_ = reporting.Report{
+	report := &reporting.Report{
 		Type:    "restore",
 		Restore: &rr,
 	}
 
-	return 0, nil
+	return 0, report, nil
 }
 
 func executeHook(ctx *appcontext.AppContext, hook string) error {
