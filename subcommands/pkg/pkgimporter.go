@@ -137,6 +137,22 @@ func (imp *pkgerImporter) Import(ctx context.Context, records chan<- *connectors
 				return nil, err
 			}
 		}
+		if conn.UI != "" {
+			if err := imp.dofile(conn.UI, records, itjson); err != nil {
+				return nil, err
+			}
+		}
+		if conn.Factory != "" {
+			if err := imp.dofile(conn.Factory, records, itjson); err != nil {
+				return nil, err
+			}
+		}
+		if conn.FactoryUI != "" {
+			if err := imp.dofile(conn.FactoryUI, records, itjson); err != nil {
+				return nil, err
+			}
+		}
+
 		for _, file := range conn.ExtraFiles {
 			if err := imp.dofile(file, records, itextra); err != nil {
 				return nil, err
