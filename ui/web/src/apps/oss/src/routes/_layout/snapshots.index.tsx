@@ -2,12 +2,8 @@ import {
   RepositoryInfoQueryOptions,
   RepositorySnapshotsQueryOptions,
 } from "@plakar-ui/common/api/kloset";
-import {
-  createdBounds,
-  createdRangeSearchSchema,
-} from "@plakar-ui/common/components";
+import { createdBounds } from "@plakar-ui/common/components";
 import { Main } from "@plakar-ui/common/layouts";
-import { createPaginationSearchSchema } from "@plakar-ui/common/utils";
 import { Alert } from "@plakar-ui/ui/components";
 import {
   keepPreviousData,
@@ -15,18 +11,12 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { z } from "zod";
 
+import { restorePointsSearchSchema } from "~/components/restore-points/restore-points-search";
 import { RestorePointsTable } from "~/components/restore-points/restore-points-table";
 
 export const Route = createFileRoute("/_layout/snapshots/")({
-  validateSearch: createPaginationSearchSchema()
-    .extend({
-      importer: z.string().catch("").default(""),
-      tag: z.string().catch("").default(""),
-      path: z.string().catch("").default(""),
-    })
-    .extend(createdRangeSearchSchema.shape),
+  validateSearch: restorePointsSearchSchema,
   component: Component,
 });
 
@@ -34,6 +24,7 @@ const NON_BROWSABLE_ERROR_MESSAGE =
   "This repository uses a non-browsable storage, restore points cannot be inspected.";
 
 function Component() {
+  const navigate = Route.useNavigate();
   const search = Route.useSearch();
   const ctx = Route.useRouteContext();
   const repositoryInfoQuery = useSuspenseQuery(
@@ -77,6 +68,10 @@ function Component() {
 
         <RestorePointsTable
           query={query}
+          search={search}
+          onSearchChange={(patch) =>
+            navigate({ search: (prev) => ({ ...prev, ...patch }) })
+          }
           browsable={browsable}
           total={repositoryInfoQuery.data.item.snapshots.total}
         />

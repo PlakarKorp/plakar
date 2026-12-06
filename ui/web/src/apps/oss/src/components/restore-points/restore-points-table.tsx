@@ -27,7 +27,6 @@ import {
   Typography,
 } from "@plakar-ui/ui/components";
 import { useQuery, UseQueryResult } from "@tanstack/react-query";
-import { getRouteApi } from "@tanstack/react-router";
 import { RowSelectionState } from "@tanstack/react-table";
 import {
   createColumnHelper,
@@ -37,11 +36,17 @@ import { useState } from "react";
 import { MenuTrigger, Popover } from "react-aria-components";
 import { z } from "zod";
 
+import { RestorePointsSearch } from "./restore-points-search";
+
 import { repositoryFacetsQueryOptions } from "~/api/kloset/queries";
 
-const Route = getRouteApi("/_layout/snapshots/");
+type SearchProps = {
+  search: RestorePointsSearch;
+  /** Called with the parameters to change, the others keep their value. */
+  onSearchChange: (patch: Partial<RestorePointsSearch>) => void;
+};
 
-type RestorePointsTableProps = {
+type RestorePointsTableProps = SearchProps & {
   query: UseQueryResult<z.infer<typeof GetRepositorySnapshotsSchema>>;
   /** Whether a row opens its restore point. */
   browsable: boolean;
@@ -51,13 +56,12 @@ type RestorePointsTableProps = {
 
 export function RestorePointsTable({
   query,
+  search,
+  onSearchChange,
   browsable,
   total,
 }: RestorePointsTableProps) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-
-  const navigate = Route.useNavigate();
-  const search = Route.useSearch();
 
   const columnHelper = createColumnHelper<AppTableFeatures, SnapshotType>();
 
@@ -214,12 +218,9 @@ export function RestorePointsTable({
         typeof pagination === "function"
           ? pagination(paginationState)
           : pagination;
-      navigate({
-        search: (prev) => ({
-          ...prev,
-          page: prev.per_page !== state.pageSize ? 0 : state.pageIndex,
-          per_page: state.pageSize,
-        }),
+      onSearchChange({
+        page: search.per_page !== state.pageSize ? 0 : state.pageIndex,
+        per_page: state.pageSize,
       });
     },
     manualPagination: true,
@@ -229,7 +230,14 @@ export function RestorePointsTable({
     <PaginatedTable<SnapshotType>
       query={query}
       table={table}
-      filters={<SnapshotFilters shown={query.data?.total} total={total} />}
+      filters={
+        <SnapshotFilters
+          search={search}
+          onSearchChange={onSearchChange}
+          shown={query.data?.total}
+          total={total}
+        />
+      }
       getGroup={(snapshot) => dayGroup(snapshot.timestamp)}
       getLink={
         !browsable
@@ -260,18 +268,18 @@ const CLEARED_FILTERS = {
 };
 
 function SnapshotFilters({
+  search,
+  onSearchChange,
   shown,
   total,
-}: {
+}: SearchProps & {
   shown: number | undefined;
   total: number;
 }) {
-  const search = Route.useSearch();
-  const navigate = Route.useNavigate();
   const { data: facets } = useQuery(repositoryFacetsQueryOptions());
 
   const onChange = (patch: Partial<typeof search>) =>
-    navigate({ search: (prev) => ({ ...prev, page: 0, ...patch }) });
+    onSearchChange({ page: 0, ...patch });
   const isFiltered = Object.keys(CLEARED_FILTERS).some(
     (key) => !!search[key as keyof typeof CLEARED_FILTERS]
   );
@@ -283,7 +291,7 @@ function SnapshotFilters({
           <CreatedRangeFilter search={search} onChange={onChange} />
         </FilterPanel.Group>
         <FilterPanel.Group label="Source type">
-          <ImporterTypeFilter />
+          <ImporterTypeFilter search={search} onChange={onChange} />
         </FilterPanel.Group>
         <FilterPanel.Group label="Tag">
           <Select
@@ -350,9 +358,13 @@ function PathFilter({
   );
 }
 
-function ImporterTypeFilter() {
-  const search = Route.useSearch();
-  const navigate = Route.useNavigate();
+function ImporterTypeFilter({
+  search,
+  onChange,
+}: {
+  search: RestorePointsSearch;
+  onChange: (patch: Partial<RestorePointsSearch>) => void;
+}) {
   const { api } = useKlosetAPI();
 
   const { data, isPending } = useQuery(
@@ -367,15 +379,7 @@ function ImporterTypeFilter() {
       aria-label="Filter by source type"
       placeholder="All source types"
       value={search.importer || null}
-      onChange={(key) =>
-        navigate({
-          search: (prev) => ({
-            ...prev,
-            importer: key ? String(key) : "",
-            page: 0,
-          }),
-        })
-      }
+      onChange={(key) => onChange({ importer: key ? String(key) : "" })}
       isClearable
       isPending={isPending}
       // A type from the URL stays clearable even when none can be listed.
