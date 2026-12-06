@@ -74,15 +74,25 @@ func (m *MockFile) ScanResult() *connectors.Record {
 	}
 }
 
+// MockSource is the type, origin and root a snapshot source is recorded
+// with.
+type MockSource struct {
+	Type   string
+	Origin string
+	Root   string
+}
+
 type testingOptions struct {
-	name string
-	tags []string
-	gen  func(chan<- *connectors.Record)
+	name    string
+	tags    []string
+	gen     func(chan<- *connectors.Record)
+	sources []MockSource
 }
 
 func newTestingOptions() *testingOptions {
 	return &testingOptions{
-		name: "test_backup",
+		name:    "test_backup",
+		sources: []MockSource{{Type: "mock", Origin: "mock", Root: "/"}},
 	}
 }
 
@@ -97,6 +107,14 @@ func WithName(name string) TestingOptions {
 func WithTags(tags []string) TestingOptions {
 	return func(o *testingOptions) {
 		o.tags = tags
+	}
+}
+
+// WithSources backs the files up once per source, so that the snapshot
+// header holds them in that order. Without any source it holds none.
+func WithSources(sources ...MockSource) TestingOptions {
+	return func(o *testingOptions) {
+		o.sources = sources
 	}
 }
 
@@ -140,22 +158,26 @@ func GenerateSnapshot(t *testing.T, repo *repository.Repository, files []MockFil
 	require.NoError(t, err)
 	require.NotNil(t, builder)
 
-	imp, err := NewMockImporter(repo.AppContext(), &connectors.Options{},
-		"mock", map[string]string{"location": "mock://place"})
-	require.NoError(t, err)
-	require.NotNil(t, imp)
+	for _, source := range o.sources {
+		imp, err := NewMockImporter(repo.AppContext(), &connectors.Options{},
+			"mock", map[string]string{"location": "mock://place"})
+		require.NoError(t, err)
+		require.NotNil(t, imp)
 
-	if o.gen != nil {
-		imp.(*MockImporter).SetGenerator(o.gen)
-	} else {
-		imp.(*MockImporter).SetFiles(files)
+		mock := imp.(*MockImporter)
+		mock.SetSource(source.Type, source.Origin, source.Root)
+		if o.gen != nil {
+			mock.SetGenerator(o.gen)
+		} else {
+			mock.SetFiles(files)
+		}
+
+		s, err := snapshot.NewSource(repo.AppContext(), imp)
+		require.NoError(t, err)
+
+		err = builder.Backup(s)
+		require.NoError(t, err)
 	}
-
-	s, err := snapshot.NewSource(repo.AppContext(), imp)
-	require.NoError(t, err)
-
-	err = builder.Backup(s)
-	require.NoError(t, err)
 
 	err = builder.Commit()
 	require.NoError(t, err)
