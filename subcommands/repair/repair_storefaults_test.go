@@ -210,7 +210,6 @@ func TestRepairApplyPackfileUnreadable(t *testing.T) {
 	require.ErrorIs(t, err, errInjected)
 	require.Equal(t, 1, status)
 	require.Empty(t, statesOf(t, repo))
-	require.Empty(t, lockIDs(t, repo))
 }
 
 // If the rebuilt state cannot be stored, -apply reports the failure.

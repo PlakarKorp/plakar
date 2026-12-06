@@ -41,7 +41,7 @@ func generateRepoAndTwoSnaps(t *testing.T, bufOut *bytes.Buffer, bufErr *bytes.B
 	return repo, snap1, snap2, ctx
 }
 
-func TestPrune_DryRun_PerMinuteCap(t *testing.T) {
+func TestPrune_DryRun_PerYearCap(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
 
@@ -49,9 +49,11 @@ func TestPrune_DryRun_PerMinuteCap(t *testing.T) {
 	defer snap1.Close()
 	defer snap2.Close()
 
-	// Cap 1 per minute across all minute buckets. With two snaps in the same minute,
-	// prune will keep the newest and mark the older for delete — but dry-run prints a plan only.
-	args := []string{"--per-minute=1"}
+	// Cap 1 per year across all year buckets. The two snaps fall in the same
+	// year (a minute bucket would split them whenever they straddle a minute),
+	// so prune will keep the newest and mark the older for delete — but dry-run
+	// prints a plan only.
+	args := []string{"--per-year=1"}
 
 	cmd := &Prune{}
 	err := cmd.Parse(ctx, args)
@@ -67,14 +69,14 @@ func TestPrune_DryRun_PerMinuteCap(t *testing.T) {
 	// In dry-run, we get a summary like:
 	//   prune: would keep X and delete Y snapshot(s), run with -apply to proceed
 	require.Contains(t, out, "prune: would keep 1 and delete 1 snapshot(s)")
-	// Should list minute matches/caps
-	require.Contains(t, out, "match=minute:")
+	// Should list year matches/caps
+	require.Contains(t, out, "match=year:")
 	require.Contains(t, out, "cap=1")
 	// Should NOT have the actual removal line without -apply
 	require.NotContains(t, out, "prune: removal of")
 }
 
-func TestPrune_Apply_PerMinuteCap(t *testing.T) {
+func TestPrune_Apply_PerYearCap(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
 
@@ -83,8 +85,8 @@ func TestPrune_Apply_PerMinuteCap(t *testing.T) {
 	defer snap2.Close()
 
 	// With -apply the older snapshot should actually be removed.
-	// Retention keeps the newest in the minute; snap1 is older → deleted.
-	args := []string{"-apply", "--per-minute=1"}
+	// Retention keeps the newest in the year; snap1 is older → deleted.
+	args := []string{"-apply", "--per-year=1"}
 
 	cmd := &Prune{}
 	err := cmd.Parse(ctx, args)
@@ -157,7 +159,7 @@ func TestPrune_PolicyLoadError(t *testing.T) {
 }
 
 func TestPrune_PolicyApplied(t *testing.T) {
-	// A valid policy is loaded and applied: -per-minute cap from the policy
+	// A valid policy is loaded and applied: the per-year cap from the policy
 	// drives the dry-run plan.
 	bufOut := bytes.NewBuffer(nil)
 	repo, snap1, snap2, ctx := generateRepoAndTwoSnaps(t, bufOut, bytes.NewBuffer(nil))
@@ -166,7 +168,7 @@ func TestPrune_PolicyApplied(t *testing.T) {
 
 	dir := t.TempDir()
 	ctx.ConfigDir = dir
-	policyYAML := "version: v1.0.0\npolicies:\n  keepone:\n    periods:\n      minute:\n        cap: 1\n"
+	policyYAML := "version: v1.0.0\npolicies:\n  keepone:\n    periods:\n      year:\n        cap: 1\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "policies.yml"), []byte(policyYAML), 0644))
 
 	cmd := &Prune{}
@@ -303,10 +305,10 @@ func TestMergeFilters(t *testing.T) {
 
 	t.Run("non-zero b wins", func(t *testing.T) {
 		a := locate.LocateFilters{
-			Before:      now,
-			Name:        "old",
-			Tags:        []string{"old"},
-			Latest:      false,
+			Before: now,
+			Name:   "old",
+			Tags:   []string{"old"},
+			Latest: false,
 		}
 		b := locate.LocateFilters{
 			Before:      later,
