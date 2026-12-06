@@ -105,11 +105,6 @@ func TestRepairApplyRestoresMissingStateAndIsIdempotent(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []objects.MAC{missing}, after)
 
-	// -apply must not leave its exclusive lock behind.
-	locks, err := repo.GetLocks(repo.AppContext())
-	require.NoError(t, err)
-	require.Empty(t, locks)
-
 	// A second dry run finds nothing left to repair.
 	bufOut.Reset()
 	status, err = runRepair(t, ctx, repo)

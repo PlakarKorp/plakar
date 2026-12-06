@@ -322,12 +322,13 @@ func TestServerClientDisconnects(t *testing.T) {
 
 	t.Run("garbage request", func(t *testing.T) {
 		conn, enc, dec := dialAndHandshake(t, cmd.socketPath)
-		require.NoError(t, enc.Encode("not a request packet"))
 
-		// The server drops the connection without a response.
-		var resp cached.ResponsePkt
-		err := dec.Decode(&resp)
-		require.Error(t, err)
+		// The server drops the connection without a response. It may hang
+		// up before the write completes, which fails it with EPIPE.
+		if err := enc.Encode("not a request packet"); err == nil {
+			var resp cached.ResponsePkt
+			require.Error(t, dec.Decode(&resp))
+		}
 		conn.Close()
 
 		require.Eventually(t, func() bool {
