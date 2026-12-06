@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"net/http"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -218,4 +219,18 @@ func (idx *snapshotIndex) update() error {
 	}
 	_ = workers.Wait()
 	return nil
+}
+
+// indexedSnapshots is what the index holds, for a handler. An update the
+// server stopped under is answered as such, not logged as an unknown error.
+func (ui *uiserver) indexedSnapshots() ([]*header.Header, []error, error) {
+	headers, unreadable, err := ui.snapshots.snapshots()
+	if errors.Is(err, errIndexInterrupted) {
+		return nil, nil, &ApiError{
+			HttpCode: http.StatusServiceUnavailable,
+			ErrCode:  "interrupted",
+			Message:  "server stopped before the snapshots were read",
+		}
+	}
+	return headers, unreadable, err
 }

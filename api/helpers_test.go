@@ -9,13 +9,16 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/PlakarKorp/kloset/caching"
 	"github.com/PlakarKorp/kloset/connectors/storage"
 	"github.com/PlakarKorp/kloset/logging"
+	"github.com/PlakarKorp/kloset/objects"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
+	"github.com/PlakarKorp/kloset/snapshot/header"
 	"github.com/PlakarKorp/pkg"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/cached"
@@ -119,4 +122,18 @@ func openAsUI(t *testing.T, repo *repository.Repository, caches func(dir string)
 	require.NoError(t, err)
 
 	return opened, ctx
+}
+
+// indexOver is a snapshot index over hand-built headers, for what a
+// generated snapshot cannot record. A nil header is a snapshot that cannot
+// be read.
+func indexOver(headers ...*header.Header) *snapshotIndex {
+	fake := newFakeSnapshots(len(headers))
+	idx := fake.index()
+	idx.loader = func() headerLoader {
+		return func(id objects.MAC) (*header.Header, error) {
+			return headers[slices.Index(fake.ids, id)], nil
+		}
+	}
+	return idx
 }

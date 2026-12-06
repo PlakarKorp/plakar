@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/hex"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -12,6 +13,20 @@ import (
 	"github.com/PlakarKorp/kloset/snapshot/header"
 	"github.com/PlakarKorp/plakar/utils"
 )
+
+// requestQuery decodes the query of r. r.URL.Query drops a pair it cannot
+// decode: a filter sent that way would select everything.
+func requestQuery(r *http.Request) (url.Values, error) {
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		return nil, &ApiError{
+			HttpCode: http.StatusBadRequest,
+			ErrCode:  "bad-request",
+			Message:  "failed to decode request query: " + err.Error(),
+		}
+	}
+	return query, nil
+}
 
 // Parse a URL parameter with the format "snapshotID:path".
 func SnapshotPathParam(r *http.Request, repo *repository.Repository, param string) (objects.MAC, string, error) {
