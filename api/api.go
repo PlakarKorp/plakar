@@ -27,6 +27,7 @@ type uiserver struct {
 	config     storage.Configuration
 	repository *repository.Repository
 	norefresh  bool
+	snapshots  *snapshotIndex
 
 	// integrationsCache used used by api_proxy.go to cache the results of
 	// pkg.Manager.Query() across requests so the /integration list and detail
@@ -186,6 +187,7 @@ func SetupRoutes(server *http.ServeMux, repo *repository.Repository, ctx *appcon
 		repository:        repo,
 		ctx:               ctx,
 		norefresh:         norefresh,
+		snapshots:         newSnapshotIndex(repo, ctx, norefresh),
 		integrationsCache: ttlmap.New[string, []*pkg.Integration](5 * time.Minute),
 	}
 	ui.integrationsCache.AutoExpire()

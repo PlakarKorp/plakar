@@ -4,15 +4,21 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/PlakarKorp/kloset/caching"
+	"github.com/PlakarKorp/kloset/connectors/storage"
+	"github.com/PlakarKorp/kloset/logging"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/pkg"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/cached"
 	ptesting "github.com/PlakarKorp/plakar/testing"
 	"github.com/stretchr/testify/require"
 )
@@ -82,4 +88,35 @@ func attachPkgManager(t *testing.T, ctx *appcontext.AppContext) {
 	mgr, err := pkg.New(backend, &pkg.Options{})
 	require.NoError(t, err)
 	ctx.SetPkgManager(mgr)
+}
+
+// openAsUI opens the store of repo the way main.go does for plakar ui: with
+// a cache directory of its own, whose caches the given constructor opens,
+// and a local state that only cached rebuilds.
+func openAsUI(t *testing.T, repo *repository.Repository, caches func(dir string) caching.Constructor) (*repository.Repository, *appcontext.AppContext) {
+	t.Helper()
+
+	// t.TempDir is too long a path for the socket of cached.
+	cacheDir, err := os.MkdirTemp("", "ui_cache")
+	require.NoError(t, err)
+	t.Cleanup(func() { os.RemoveAll(cacheDir) })
+
+	ctx := appcontext.NewAppContext()
+	ctx.CacheDir = cacheDir
+	ctx.SetCache(caching.NewManager(caches(cacheDir)))
+	ctx.SetLogger(logging.NewLogger(io.Discard, io.Discard))
+	ctx.StoreConfig = map[string]string{"location": "fs://" + repo.Root()}
+
+	store, config, err := storage.Open(ctx.GetInner(), ctx.StoreConfig)
+	require.NoError(t, err)
+	t.Cleanup(func() { store.Close(ctx) })
+	opened, err := repository.NewNoRebuild(ctx.GetInner(), nil, store, config, true)
+	require.NoError(t, err)
+	t.Cleanup(func() { opened.Close() })
+
+	ptesting.StartCached(t, ctx)
+	_, err = cached.RebuildStateFromStore(ctx, opened.Configuration().RepositoryID, ctx.StoreConfig, false)
+	require.NoError(t, err)
+
+	return opened, ctx
 }
