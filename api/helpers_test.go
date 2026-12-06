@@ -43,12 +43,12 @@ func server(t *testing.T, token string) (*http.ServeMux, *repository.Repository,
 	return mux, repo, snap, ctx
 }
 
-func get(t *testing.T, mux *http.ServeMux, url string) *httptest.ResponseRecorder {
+func get(t *testing.T, h http.Handler, url string) *httptest.ResponseRecorder {
 	t.Helper()
 	req, err := http.NewRequest("GET", url, nil)
 	require.NoError(t, err)
 	w := httptest.NewRecorder()
-	mux.ServeHTTP(w, req)
+	h.ServeHTTP(w, req)
 	return w
 }
 
