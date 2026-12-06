@@ -1,5 +1,4 @@
 import {
-  Button,
   Card,
   EmptyList,
   Icon,
@@ -7,7 +6,6 @@ import {
   Typography,
 } from "@plakar-ui/ui/components";
 import { useQuery } from "@tanstack/react-query";
-import { ComponentProps } from "react";
 
 import { listReportingReportsQueryOptions } from "~/api/reporting/queries";
 
@@ -46,26 +44,24 @@ export function CardAlerting({ repositoryId }: CardReportsProps) {
     FAILURE: "Failure",
     unknown: "Unknown status",
   } as const;
-  const isAuthenticated = query.data?.__type !== "unauthenticated";
-  const button = !isAuthenticated
-    ? ({
-        children: "Sign in to view",
-        href: {
-          to: "/login",
-        },
-        rightIcon: "arrow-up-right",
-      } as ComponentProps<typeof Button>)
-    : ({
-        children: "View all",
-        href: {
-          to: "/alerting",
-        },
-        rightIcon: "arrow-up-right",
-      } as ComponentProps<typeof Button>);
+
+  // Alerting needs an account: signed out, the dashboard has no such card.
+  if (query.data?.__type === "unauthenticated") {
+    return null;
+  }
 
   return (
     <Card>
-      <Card.Header title="Latest alerting reports" buttonProps={button} />
+      <Card.Header
+        title="Latest alerting reports"
+        buttonProps={{
+          children: "View all",
+          href: {
+            to: "/alerting",
+          },
+          rightIcon: "arrow-up-right",
+        }}
+      />
 
       <Card.Content>
         <div className="flex flex-col">
@@ -91,23 +87,7 @@ export function CardAlerting({ repositoryId }: CardReportsProps) {
           )}
 
           {query.isSuccess &&
-            (query.data.__type === "unauthenticated" ? (
-              <EmptyList
-                size="sm"
-                illustrationType="emperor"
-                title="Sign in to enable Alerts"
-                description="Get notified when backups, restores, checks, or maintenance tasks complete or fail."
-                actions={[
-                  {
-                    children: "Sign in",
-                    href: {
-                      to: "/login",
-                    },
-                    variant: "primary",
-                  },
-                ]}
-              />
-            ) : query.data.items.length === 0 ? (
+            (query.data.items.length === 0 ? (
               <EmptyList
                 size="sm"
                 illustrationType="waving"

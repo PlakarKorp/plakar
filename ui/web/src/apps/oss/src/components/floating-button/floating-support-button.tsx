@@ -17,6 +17,21 @@ export function FloatingSupportButton({ bottom }: FloatingSupportButtonProps) {
 
           <div className="mr-20 ml-4 flex flex-col items-center gap-1.5">
             <Button
+              leftIcon="comments"
+              variant="secondary"
+              href="https://community.plakar.io/support"
+              target="_blank"
+              className="w-full"
+            >
+              Ask the community
+            </Button>
+            <div className="text-tertiary text-xs leading-none">
+              Best for questions and help
+            </div>
+          </div>
+
+          <div className="mr-20 ml-4 flex flex-col items-center gap-1.5">
+            <Button
               leftIcon="github"
               variant="secondary"
               href="https://github.com/PlakarKorp/plakar/issues/new/choose"
@@ -27,21 +42,6 @@ export function FloatingSupportButton({ bottom }: FloatingSupportButtonProps) {
             </Button>
             <div className="text-tertiary text-xs leading-none">
               Best for bugs and tracking
-            </div>
-          </div>
-
-          <div className="mr-20 ml-4 flex flex-col items-center gap-1.5">
-            <Button
-              leftIcon="discord"
-              variant="secondary"
-              href="https://discord.gg/uuegtnF2Q5"
-              target="_blank"
-              className="w-full"
-            >
-              Ask on Discord
-            </Button>
-            <div className="text-tertiary text-xs leading-none">
-              Best for quick help and chat
             </div>
           </div>
 
