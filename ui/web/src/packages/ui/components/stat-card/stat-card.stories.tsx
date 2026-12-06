@@ -1,8 +1,8 @@
 import { Meta, StoryObj } from "@storybook/react-vite";
 
+import { Typography } from "../typography/typography";
 import { StatCard } from "./stat-card";
 import { StatCounters } from "./stat-counters";
-import { Typography } from "../typography/typography";
 
 const meta = {
   title: "design-system/Stat Card",

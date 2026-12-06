@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
+import { ContentType } from "../enrich/content_type";
 import { APIResponseNotFoundError } from "../errors";
 import { PaginationParams } from "../pagination";
 import { KlosetAPI } from "./api";
@@ -20,7 +21,6 @@ import {
   SnapshotType,
   VFSEntryType,
 } from "./schema";
-import { ContentType } from "../enrich/content_type";
 
 export const RepositoryInfoQueryOptions = (
   api: KlosetAPI,

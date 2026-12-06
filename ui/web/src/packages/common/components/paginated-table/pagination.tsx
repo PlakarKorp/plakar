@@ -3,11 +3,11 @@ import { UseQueryResult } from "@tanstack/react-query";
 import { ReactTable as TanstackTable, RowData } from "@tanstack/react-table";
 import { useCallback } from "react";
 
-import { AppTableFeatures } from "./table-features";
 import {
   isPaginationResponseWithTotal,
   PaginationResponse,
 } from "../../api/pagination";
+import { AppTableFeatures } from "./table-features";
 
 interface PaginationProps<T extends RowData> {
   query: UseQueryResult<PaginationResponse<T>>;

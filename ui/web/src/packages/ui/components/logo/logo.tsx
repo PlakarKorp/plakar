@@ -1,9 +1,9 @@
-import { LogoVariant } from "./types";
 import { useTheme } from "../../../common/hooks/use-theme";
 import LogoFullDark from "../../assets/dark/logo-full.svg";
 import LogoIconDark from "../../assets/dark/logo-icon.svg";
 import LogoFullLight from "../../assets/light/logo-full.svg";
 import LogoIconLight from "../../assets/light/logo-icon.svg";
+import { LogoVariant } from "./types";
 
 type LogoProps = {
   variant?: LogoVariant;

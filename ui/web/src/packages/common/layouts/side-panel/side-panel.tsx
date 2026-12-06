@@ -10,8 +10,8 @@ import {
 } from "react-resizable-panels";
 
 import { useSidePanel } from ".";
-import { ValidPositions } from "./side-panel-provider.constants";
 import { useBreakpoint } from "../../hooks";
+import { ValidPositions } from "./side-panel-provider.constants";
 
 type ControlType = {
   icon: IconType;

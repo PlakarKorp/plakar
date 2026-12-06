@@ -1,7 +1,7 @@
 import { SearchField } from "react-aria-components";
 
-import { FieldButton } from "./field-button";
 import { Input } from "../text-input/text-input";
+import { FieldButton } from "./field-button";
 
 type FieldSearchProps = {
   /** Accessible name of the search input. */

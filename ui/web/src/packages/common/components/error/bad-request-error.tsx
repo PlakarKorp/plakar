@@ -1,7 +1,7 @@
 import { Button } from "@plakar-ui/ui/components";
 
-import { Error } from "./error";
 import { APIResponseBadRequest } from "../../api/errors";
+import { Error } from "./error";
 
 type DisplayBadRequestErrorProps = {
   reset: () => void;
