@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -163,45 +164,42 @@ func (ui *uiserver) repositorySnapshots(w http.ResponseWriter, r *http.Request) 
 		return err
 	}
 
-	if !ui.norefresh {
-		if _, err := cached.RebuildStateFromStore(ui.ctx, ui.repository.Configuration().RepositoryID, ui.ctx.StoreConfig, false); err != nil {
-			return err
-		}
+	indexed, unreadable, err := ui.indexedSnapshots()
+	if err != nil {
+		return err
+	}
+	if len(unreadable) > 0 {
+		// The same one at every request: an error starts with its snapshot.
+		return slices.MinFunc(unreadable, func(a, b error) int {
+			return strings.Compare(a.Error(), b.Error())
+		})
 	}
 
 	totalSnapshots := int(0)
 	headers := make([]header.Header, 0)
-	for snapshotID, err := range ui.repository.ListSnapshots() {
-		if err != nil {
-			// XXX - temporarily ignore errors in List snapshots iteration, it is safe here
+	for _, h := range indexed {
+		if importerType != "" && (len(h.Sources) == 0 || !strings.EqualFold(h.Sources[0].Importer.Type, importerType)) {
 			continue
 		}
 
-		snap, err := snapshot.Load(ui.repository, snapshotID)
-		if err != nil {
-			return err
-		}
-
-		if importerType != "" && !strings.EqualFold(snap.Header.GetSource(0).Importer.Type, importerType) {
-			snap.Close()
+		if !matchesFilters(h, since, before, tags, path) {
 			continue
 		}
 
-		if !matchesFilters(snap.Header, since, before, tags, path) {
-			snap.Close()
-			continue
-		}
-
-		headers = append(headers, *snap.Header)
+		headers = append(headers, *h)
 		totalSnapshots++
-		snap.Close()
 	}
 
 	if limit == 0 {
 		limit = uint32(len(headers))
 	}
 
-	header.SortHeaders(headers, sortKeys)
+	// The index hands the headers in no order. The identifier settles equal
+	// keys, and is the whole order under a key SortHeaders does not compare.
+	slices.SortFunc(headers, func(a, b header.Header) int {
+		return bytes.Compare(a.Identifier[:], b.Identifier[:])
+	})
+	header.SortHeaders(headers, append(sortKeys, "Identifier"))
 	if offset > uint32(len(headers)) {
 		headers = []header.Header{}
 	} else if offset+limit > uint32(len(headers)) {
