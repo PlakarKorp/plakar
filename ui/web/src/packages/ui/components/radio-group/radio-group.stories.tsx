@@ -1,5 +1,6 @@
 import { Meta, StoryObj } from "@storybook/react-vite";
 
+import { Tag } from "../tag/tag";
 import {
   CardRadio,
   CompactCardRadio,
@@ -7,7 +8,6 @@ import {
   Radio,
   RadioGroup,
 } from "./radio-group";
-import { Tag } from "../tag/tag";
 
 const meta = {
   title: "design-system/Radio Group",

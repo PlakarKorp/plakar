@@ -12,8 +12,6 @@ import clsx from "clsx";
 import { cloneElement, ComponentType, useEffect, useState } from "react";
 import { Link } from "react-aria-components";
 
-import { User, UserAvatar } from "./user-avatar";
-import { UserMenu } from "./user-menu";
 import { type EnrichedVersion } from "../../api/enrich";
 import {
   DiscordStats,
@@ -22,6 +20,8 @@ import {
   VersionLabel,
 } from "../../components";
 import { useScrollEdges } from "../../hooks/use-scroll-edges";
+import { User, UserAvatar } from "./user-avatar";
+import { UserMenu } from "./user-menu";
 
 export type ContentProps = {
   navItems: NavListItemProps[];

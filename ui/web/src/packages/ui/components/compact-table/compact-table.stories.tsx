@@ -1,7 +1,7 @@
 import { Meta, StoryObj } from "@storybook/react-vite";
 
-import { CompactTable } from "./compact-table";
 import { Icon } from "../icon/icon";
+import { CompactTable } from "./compact-table";
 
 const meta = {
   title: "design-system/Compact Table",

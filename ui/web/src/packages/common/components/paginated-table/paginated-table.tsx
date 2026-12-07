@@ -24,10 +24,10 @@ import {
   LinkProps,
 } from "react-aria-components";
 
+import { PaginationResponse } from "../../api/pagination";
 import { Pagination } from "./pagination";
 import { TableRowsSkeleton } from "./row-skeleton";
 import { AppTableFeatures } from "./table-features";
-import { PaginationResponse } from "../../api/pagination";
 
 import "@tanstack/react-table";
 

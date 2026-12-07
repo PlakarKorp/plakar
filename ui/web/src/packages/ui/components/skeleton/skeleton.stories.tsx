@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { IconSizes } from "..";
-import { Skeleton } from "./skeleton";
 import {
   TypographySizes,
   TypographyVariants,
 } from "../typography/typography.constants";
+import { Skeleton } from "./skeleton";
 
 const meta = {
   title: "design-system/Skeleton",

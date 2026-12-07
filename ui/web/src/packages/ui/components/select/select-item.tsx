@@ -1,9 +1,9 @@
 import clsx from "clsx";
 import { ListBoxItem } from "react-aria-components";
 
-import { SelectOption, SelectVariant } from "./select";
 import { Icon } from "../icon/icon";
 import { Typography } from "../typography/typography";
+import { SelectOption, SelectVariant } from "./select";
 
 type SelectListBoxItemProps = SelectOption & {
   variant?: Exclude<SelectVariant, "nav" | "heading">;

@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ComponentProps } from "react";
 
-import { Card } from "./card";
 import { Button } from "../button/button";
 import { IllustrationType } from "../illustration/illustration.constants";
 import { StatusDot } from "../status-dot/status-dot";
 import { Tag } from "../tag/tag";
 import { Typography } from "../typography/typography";
+import { Card } from "./card";
 
 type CardStoryArgs = ComponentProps<typeof Card> & {
   title?: string;

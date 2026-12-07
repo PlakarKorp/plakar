@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ComponentProps } from "react";
 
-import { Id } from "./id";
 import { TypographySizes } from "../typography/typography.constants";
+import { Id } from "./id";
 
 type IdStoryArgs = ComponentProps<typeof Id>;
 

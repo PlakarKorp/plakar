@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { VersionLabel } from "./version-label";
 import { Version } from "../../api/enrich";
+import { VersionLabel } from "./version-label";
 
 const meta: Meta<typeof VersionLabel> = {
   title: "components/Version Label",
