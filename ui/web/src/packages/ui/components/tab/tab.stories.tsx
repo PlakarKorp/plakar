@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 
-import { Tab, TabItem } from "./tab";
 import { DropdownListItem } from "../dropdown-list/dropdown-list";
+import { Tab, TabItem } from "./tab";
 
 const meta = {
   title: "design-system/Tab",

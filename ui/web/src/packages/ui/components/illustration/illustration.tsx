@@ -1,6 +1,5 @@
 import { ComponentProps } from "react";
 
-import { IllustrationType } from "./illustration.constants";
 import DefaultNutNestor from "../../assets/nestor-default-nut.svg";
 import DefaultNestor from "../../assets/nestor-default.svg";
 import NestorEmperor from "../../assets/nestor-emperor.svg";
@@ -10,6 +9,7 @@ import NestorSad from "../../assets/nestor-sad.svg";
 import NestorShrug from "../../assets/nestor-shrug.svg";
 import NestorWalking from "../../assets/nestor-walking.svg";
 import NestorWaving from "../../assets/nestor-waving.svg";
+import { IllustrationType } from "./illustration.constants";
 
 const illustrationMap: Record<IllustrationType, string> = {
   default: DefaultNestor,

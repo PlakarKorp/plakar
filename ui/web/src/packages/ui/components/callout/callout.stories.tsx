@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Callout } from "./callout";
 import { Button } from "../button/button";
+import { Callout } from "./callout";
 
 const meta = {
   title: "design-system/Callout",

@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 
-import { TextInput } from "./text-input";
 import { FieldButton } from "../field/field-button";
 import { IconTypes } from "../icon/icon.constants";
+import { TextInput } from "./text-input";
 
 const meta = {
   title: "design-system/Text Input",

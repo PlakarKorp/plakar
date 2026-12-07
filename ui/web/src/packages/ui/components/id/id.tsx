@@ -2,11 +2,11 @@ import clsx from "clsx";
 import { ReactNode } from "react";
 
 import { Typography } from "..";
-import { CopyButton } from "./copy-button";
 import {
   TypographySize,
   TypographyWeight,
 } from "../typography/typography.constants";
+import { CopyButton } from "./copy-button";
 
 const COPY_BUTTON_VISIBILITY = {
   always: undefined,

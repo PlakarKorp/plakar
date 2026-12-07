@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { NumberInput } from "./number-input";
 import { Button } from "../button/button";
+import { NumberInput } from "./number-input";
 
 const meta = {
   title: "design-system/NumberInput",

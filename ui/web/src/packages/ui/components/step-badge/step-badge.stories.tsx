@@ -1,8 +1,8 @@
 import { Meta, StoryObj } from "@storybook/react-vite";
 
+import { Card } from "../card/card";
 import { StepBadge } from "./step-badge";
 import { StepBadgeVariant } from "./step-badge.constants";
-import { Card } from "../card/card";
 
 const meta = {
   title: "design-system/Step Badge",

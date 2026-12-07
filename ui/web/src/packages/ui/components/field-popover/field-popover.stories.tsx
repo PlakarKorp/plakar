@@ -1,7 +1,7 @@
 import { Meta, StoryObj } from "@storybook/react-vite";
 
-import { FieldPopover } from "./field-popover";
 import { NumberInput } from "../number-input/number-input";
+import { FieldPopover } from "./field-popover";
 
 const meta = {
   title: "design-system/Field Popover",
