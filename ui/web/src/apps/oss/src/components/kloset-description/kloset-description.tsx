@@ -40,7 +40,7 @@ export function KlosetDescription({ forceClose }: KlosetDescriptionProps) {
   const { isPending, isError, data } = useQuery(
     RepositoryInfoQueryOptions(api, { repository: undefined })
   );
-  const [open, setOpen] = useLocalStorage("kloset-desription-open", true);
+  const [open, setOpen] = useLocalStorage("kloset-description-open", false);
 
   const items = getDescriptionListItems({
     repositoryInfo: data?.item,
