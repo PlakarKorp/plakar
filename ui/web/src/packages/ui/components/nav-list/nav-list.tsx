@@ -21,7 +21,7 @@ function NavListRoot({ children, ...props }: NavListRootProps) {
   );
 }
 
-export type NavListItemProps = Pick<LinkProps, "href"> & {
+export type NavListItemProps = Pick<LinkProps, "href" | "target"> & {
   icon?: IconType;
   label: ReactNode;
   isSelected?: boolean;
@@ -45,6 +45,7 @@ function NavListItem({
   altText,
   iconNotification,
   href,
+  target,
   onAction,
   className,
   ...props
@@ -61,7 +62,7 @@ function NavListItem({
   }
 
   const sharedClasses = clsx(
-    "flex w-full items-center gap-4 rounded-sm px-3 py-2 outline-0",
+    "flex w-full cursor-pointer items-center gap-4 rounded-sm px-3 py-2 outline-0",
     "hover:bg-accent-tertiary focus-visible:bg-accent-tertiary",
     isSelected
       ? "bg-tertiary text-primary"
@@ -74,6 +75,7 @@ function NavListItem({
       {href ? (
         <Link
           href={href}
+          target={target}
           aria-current={isSelected ? "page" : undefined}
           onPress={onAction}
           className={sharedClasses}

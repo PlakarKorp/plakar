@@ -2,6 +2,8 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { githubKeys } from "./keys";
 
+export const PLAKAR_GITHUB_REPO = "PlakarKorp/plakar";
+
 export const GithubRepoStarsQueryOptions = (repo: string) =>
   queryOptions({
     queryKey: githubKeys.repoStars(repo),

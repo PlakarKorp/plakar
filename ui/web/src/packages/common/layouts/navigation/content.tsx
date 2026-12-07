@@ -9,10 +9,18 @@ import {
   Tag,
 } from "@plakar-ui/ui/components";
 import clsx from "clsx";
-import { cloneElement, ComponentType, useEffect, useState } from "react";
+import {
+  cloneElement,
+  ComponentType,
+  ReactNode,
+  useEffect,
+  useState,
+} from "react";
 import { Link } from "react-aria-components";
 
+import { PLAKAR_DISCORD_INVITE } from "../../api/discord/queries";
 import { type EnrichedVersion } from "../../api/enrich";
+import { PLAKAR_GITHUB_REPO } from "../../api/github/queries";
 import {
   DiscordStats,
   GithubRepo,
@@ -22,6 +30,27 @@ import {
 import { useScrollEdges } from "../../hooks/use-scroll-edges";
 import { User, UserAvatar } from "./user-avatar";
 import { UserMenu } from "./user-menu";
+
+export type SidebarSlotContext = {
+  isExpanded: boolean;
+  isOffline: boolean;
+  isAuthenticated: boolean;
+  loginHref?: NavListItemProps["href"];
+  onCloseMenu?: () => void;
+  onPopoverOpenChange?: (isOpen: boolean) => void;
+};
+
+/** Optional sidebar parts. Each one left out keeps the default rendering. */
+export type SidebarSlots = {
+  /** Replaces the sign-in banner. Shown signed in or not, never in demo mode. */
+  banner?: (context: SidebarSlotContext) => ReactNode;
+  /** NavList entries rendered before Settings in the bottom navigation. */
+  bottomNav?: (context: SidebarSlotContext) => ReactNode;
+  /** Hides the Discord and GitHub badges next to the sidebar toggle. */
+  hideBadges?: boolean;
+  /** Puts the sidebar toggle under the logo instead of the bottom row. */
+  toggleOnTop?: boolean;
+};
 
 export type ContentProps = {
   navItems: NavListItemProps[];
@@ -45,6 +74,7 @@ export type ContentProps = {
   onCloseMenu?: () => void;
   handleToggle?: () => void;
   onPopoverOpenChange?: (isOpen: boolean) => void;
+  slots?: SidebarSlots;
 };
 
 export type NavigationScopeProps = {
@@ -72,6 +102,7 @@ export function Content({
   handleToggle,
   onCloseMenu,
   onPopoverOpenChange,
+  slots,
 }: ContentProps) {
   const logoVariant: LogoVariant = isExpanded ? "full" : "icon";
   const chevronsIcon =
@@ -82,6 +113,33 @@ export function Content({
   const [scrollRef, { isCutTop, isCutBottom }] =
     useScrollEdges<HTMLDivElement>();
   const selectedPath = selectedNavPath(navItems);
+  const slotContext: SidebarSlotContext = {
+    isExpanded,
+    isOffline,
+    isAuthenticated: !!user.isAuthenticated,
+    loginHref: login?.href,
+    onCloseMenu,
+    onPopoverOpenChange,
+  };
+  const toggleOnTop = !!slots?.toggleOnTop;
+  const toggle = handleToggle && (
+    <IconButton
+      aria-label="Toggle sidebar"
+      icon={chevronsIcon}
+      size="sm"
+      variant="tertiary"
+      onPress={handleToggle}
+      tooltip="Toggle sidebar"
+      isDisabled={!canExpand}
+      className={clsx(!toggleOnTop && !isExpanded && "w-full text-center")}
+    />
+  );
+  const showBadges = isExpanded && !isOffline && !slots?.hideBadges;
+  const banner = slots?.banner
+    ? slots.banner(slotContext)
+    : !user.isAuthenticated && (
+        <LoginBanner href={login?.href} onClick={onCloseMenu} />
+      );
 
   // Keyed on the selected entry, not on every render, so a manual scroll of
   // the list is left alone.
@@ -103,7 +161,7 @@ export function Content({
 
   return (
     <div className="flex h-full flex-col gap-4">
-      <div className="flex shrink-0 items-center justify-between pb-4 pl-[3.5px]">
+      <div className="relative flex shrink-0 items-center justify-between pb-4 pl-[3.5px]">
         <Link href={navItems[0].href}>
           <ProductLogo variant={logoVariant} className="h-[32px]" />
         </Link>
@@ -117,6 +175,16 @@ export function Content({
               </Tag>
             )}
             <VersionLabel version={version} channel onPress={onVersionPress} />
+          </div>
+        )}
+        {toggleOnTop && toggle && (
+          <div
+            className={clsx(
+              "absolute bottom-0 flex translate-y-1/2",
+              isExpanded ? "right-0" : "inset-x-0 justify-center"
+            )}
+          >
+            {toggle}
           </div>
         )}
       </div>
@@ -157,9 +225,7 @@ export function Content({
         {isExpanded && !user.isPending && (
           <>
             {isDemo && user.isAuthenticated && <DemoBanner />}
-            {!isDemo && !user.isAuthenticated && (
-              <LoginBanner href={login?.href} onClick={onCloseMenu} />
-            )}
+            {!isDemo && banner}
           </>
         )}
 
@@ -170,6 +236,7 @@ export function Content({
             <ThemeSwitch isCompact={!isExpanded} />
 
             <NavList aria-label="settings navigation">
+              {slots?.bottomNav?.(slotContext)}
               {settings && (
                 <NavList.Item
                   icon="gear"
@@ -232,30 +299,21 @@ export function Content({
             )}
           </span>
 
-          <div className="flex h-[26px] justify-between gap-2">
-            {isExpanded && (
-              <div className="flex w-full items-center justify-center gap-2 lg:justify-start">
-                {!isOffline && (
-                  <>
-                    <DiscordStats invite="uuegtnF2Q5" />
-                    <GithubRepo repo="PlakarKorp/plakar" />
-                  </>
-                )}
-              </div>
-            )}
-            {handleToggle && (
-              <IconButton
-                aria-label="Toggle sidebar"
-                icon={chevronsIcon}
-                size="sm"
-                variant="tertiary"
-                onPress={handleToggle}
-                tooltip="Toggle sidebar"
-                isDisabled={!canExpand}
-                className={clsx(!isExpanded && "w-full text-center")}
-              />
-            )}
-          </div>
+          {(!toggleOnTop || showBadges) && (
+            <div className="flex h-[26px] justify-between gap-2">
+              {isExpanded && (
+                <div className="flex w-full items-center justify-center gap-2 lg:justify-start">
+                  {showBadges && (
+                    <>
+                      <DiscordStats invite={PLAKAR_DISCORD_INVITE} />
+                      <GithubRepo repo={PLAKAR_GITHUB_REPO} />
+                    </>
+                  )}
+                </div>
+              )}
+              {!toggleOnTop && toggle}
+            </div>
+          )}
         </div>
       </div>
     </div>

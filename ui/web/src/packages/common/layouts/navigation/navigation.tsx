@@ -21,6 +21,7 @@ export type NavigationProps = Pick<
   | "logo"
   | "isOffline"
   | "onQuit"
+  | "slots"
 >;
 
 export function Navigation(contentProps: NavigationProps) {
@@ -86,4 +87,8 @@ export function Navigation(contentProps: NavigationProps) {
     </>
   );
 }
-export type { NavigationScopeProps } from "./content";
+export type {
+  NavigationScopeProps,
+  SidebarSlotContext,
+  SidebarSlots,
+} from "./content";
