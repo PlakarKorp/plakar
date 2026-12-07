@@ -2,8 +2,8 @@ import type { TypographySize } from "@plakar-ui/ui/components";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ComponentProps } from "react";
 
-import { FileMode } from "./file-mode";
 import { Mode } from "../../api/enrich";
+import { FileMode } from "./file-mode";
 
 const MODE_SETUID = 1 << (32 - 1 - 8);
 const MODE_SETGID = 1 << (32 - 1 - 9);

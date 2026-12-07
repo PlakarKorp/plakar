@@ -2,9 +2,9 @@ import { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Key } from "react-aria-components";
 
-import { Tree } from "./tree";
 import { Tag } from "../tag/tag";
 import { Typography } from "../typography/typography";
+import { Tree } from "./tree";
 
 const meta = {
   title: "design-system/Tree",

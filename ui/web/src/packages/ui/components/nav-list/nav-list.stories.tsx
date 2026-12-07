@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { NavList } from "./nav-list";
 import { Avatar } from "../avatar/avatar";
 import { Select } from "../select/select";
 import { Tag } from "../tag/tag";
+import { NavList } from "./nav-list";
 
 const meta: Meta = {
   title: "design-system/Nav List",

@@ -6,8 +6,8 @@ import {
 import { ReactNode } from "react";
 import { LinkProps } from "react-aria-components";
 
-import { IntegrationInstallationStatus } from "./integration-card.constants";
 import { PaginationParams } from "../../api/pagination";
+import { IntegrationInstallationStatus } from "./integration-card.constants";
 
 export type IntegrationCatalogItem = {
   id: string;

@@ -3,8 +3,8 @@ import { ComponentProps } from "react";
 import { fn } from "storybook/test";
 
 import { IconTypes } from "..";
-import { IconButton } from "./icon-button";
 import { ButtonSizes } from "../button/button.constants";
+import { IconButton } from "./icon-button";
 
 type Story = StoryObj<typeof meta>;
 

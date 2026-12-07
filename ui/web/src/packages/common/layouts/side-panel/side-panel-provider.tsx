@@ -2,8 +2,8 @@ import { PropsWithChildren, useCallback, useState } from "react";
 import { z } from "zod";
 
 import { Position, SidePanelContext } from ".";
-import { ValidPositions } from "./side-panel-provider.constants";
 import { getLocalStorage, setLocalStorage } from "../../utils";
+import { ValidPositions } from "./side-panel-provider.constants";
 
 const PositionSchema = z.enum(ValidPositions);
 

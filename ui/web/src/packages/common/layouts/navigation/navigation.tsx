@@ -1,10 +1,10 @@
 import clsx from "clsx";
 import { useRef, useState } from "react";
 
-import { Content, ContentProps } from "./content";
-import { Header } from "./mobile/header";
 import { useBreakpoint } from "../../hooks";
 import { useForceCollapse } from "../../hooks/use-force-collapse";
+import { Content, ContentProps } from "./content";
+import { Header } from "./mobile/header";
 
 export type NavigationProps = Pick<
   ContentProps,

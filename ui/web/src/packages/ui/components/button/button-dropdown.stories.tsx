@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 
-import { ButtonDropdown } from "./button-dropdown";
 import { DropdownList, DropdownListItem } from "../dropdown-list/dropdown-list";
+import { ButtonDropdown } from "./button-dropdown";
 
 const INVENTORIES: DropdownListItem[] = Array.from(
   { length: 12 },
