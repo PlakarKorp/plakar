@@ -245,6 +245,73 @@ func TestRepositorySnapshots(t *testing.T) {
 		require.JSONEq(t, `{"total":5,"items":[]}`, w.Body.String())
 	})
 
+	t.Run("source filters", func(t *testing.T) {
+		for _, tc := range []struct {
+			query string
+			want  []string
+			total int
+		}{
+			{"?type=fs", []string{"data1", "data2", "both"}, 3},
+			{"?type=FS", []string{"data1", "data2", "both"}, 3},
+			{"?type=f", []string{}, 0},
+			{"?origin=bucket", []string{"bucket", "both"}, 2},
+			{"?origin=Bucket", []string{}, 0},
+			{"?origin=buck", []string{}, 0},
+			{"?root=/data", []string{"data1", "data2", "both"}, 3},
+			{"?root=/DATA", []string{}, 0},
+			{"?root=dat", []string{}, 0},
+			{"?root=/", []string{"bucket", "both"}, 2},
+			{"?type=s3&origin=bucket&root=/", []string{"bucket", "both"}, 2},
+			// One source has to match them all: not the type of one and the
+			// root or origin of another.
+			{"?type=fs&root=/", []string{}, 0},
+			{"?type=s3&origin=host-a", []string{}, 0},
+			// Given empty, a parameter matches what records nothing there.
+			{"?type=", []string{"none"}, 1},
+			{"?origin=", []string{"none"}, 1},
+			{"?root=", []string{"none"}, 1},
+			{"?type=&origin=&root=", []string{"none"}, 1},
+			{"?type=fs&origin=", []string{}, 0},
+			// Along with the other parameters.
+			{"?type=s3&importer=fs", []string{"both"}, 1},
+			{"?root=/&path=dat", []string{"both"}, 1},
+			{"?type=fs&sort=-Timestamp&offset=1&limit=1", []string{"data2"}, 3},
+		} {
+			t.Run(tc.query, func(t *testing.T) {
+				page, total := list(t, tc.query)
+				require.Equal(t, tc.want, page)
+				require.Equal(t, tc.total, total)
+			})
+		}
+	})
+
+	t.Run("an entry of the sources leads to its snapshots", func(t *testing.T) {
+		sources := getSources(t, mux, "")
+		require.Equal(t, []string{"no source", "fs://host-a/data", "s3://bucket/"}, sourceNames(sources))
+		for _, source := range sources.Items {
+			query := "?" + url.Values{"type": {source.Type}, "origin": {source.Origin}, "root": {source.Root}}.Encode()
+			page, total := list(t, query)
+			require.Equal(t, source.Snapshots, total, "query=%s", query)
+			require.Equal(t, names[source.Latest.Snapshot], page[len(page)-1], "query=%s", query)
+		}
+	})
+
+	t.Run("a query that does not decode is a 400", func(t *testing.T) {
+		for _, query := range []string{"root=%ZZ", "type=%", "type=fs;origin=host-a", "limit=%ZZ", "nothing=%ZZ"} {
+			t.Run(query, func(t *testing.T) {
+				w := get(t, mux, "/api/repository/snapshots?"+query)
+				require.Equal(t, http.StatusBadRequest, w.Code, "body=%s", w.Body.String())
+
+				// As the sources answer it: no parameter is to blame.
+				var res ApiErrorRes
+				require.NoError(t, json.Unmarshal(w.Body.Bytes(), &res))
+				require.Equal(t, "bad-request", res.Error.ErrCode)
+				require.Empty(t, res.Error.Params)
+				require.Contains(t, res.Error.Message, "failed to decode request query")
+			})
+		}
+	})
+
 	t.Run("an item is the whole header", func(t *testing.T) {
 		w := get(t, mux, "/api/repository/snapshots?offset=3&limit=1")
 		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())

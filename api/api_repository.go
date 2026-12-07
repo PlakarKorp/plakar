@@ -130,6 +130,11 @@ func (ui *uiserver) repositoryInfo(w http.ResponseWriter, r *http.Request) error
 }
 
 func (ui *uiserver) repositorySnapshots(w http.ResponseWriter, r *http.Request) error {
+	query, err := requestQuery(r)
+	if err != nil {
+		return err
+	}
+
 	offset, err := QueryParamToUint32(r, "offset", 0, 0)
 	if err != nil {
 		return err
@@ -175,6 +180,7 @@ func (ui *uiserver) repositorySnapshots(w http.ResponseWriter, r *http.Request) 
 		})
 	}
 
+	source := sourceFilter(query)
 	totalSnapshots := int(0)
 	headers := make([]header.Header, 0)
 	for _, h := range indexed {
@@ -183,6 +189,10 @@ func (ui *uiserver) repositorySnapshots(w http.ResponseWriter, r *http.Request) 
 		}
 
 		if !matchesFilters(h, since, before, tags, path) {
+			continue
+		}
+
+		if !hasSource(h, source) {
 			continue
 		}
 
@@ -232,6 +242,18 @@ func matchesFilters(h *header.Header, since, before time.Time, tags []string, pa
 	// A part of a source directory matches, so that "www" finds /var/www.
 	return path == "" || slices.ContainsFunc(h.Sources, func(source header.Source) bool {
 		return strings.Contains(source.Importer.Directory, path)
+	})
+}
+
+// hasSource tells whether one source of the snapshot passes the filter. A
+// snapshot without any source is matched as a source whose type, origin and
+// root are empty, as summarizeSources does.
+func hasSource(h *header.Header, matches func(header.Importer) bool) bool {
+	if len(h.Sources) == 0 {
+		return matches(header.Importer{})
+	}
+	return slices.ContainsFunc(h.Sources, func(source header.Source) bool {
+		return matches(source.Importer)
 	})
 }
 
