@@ -21,6 +21,7 @@ type HeaderProps = Pick<
   | "logo"
   | "isOffline"
   | "onQuit"
+  | "slots"
 >;
 
 export function Header(contentProps: HeaderProps) {
