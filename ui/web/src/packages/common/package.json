@@ -8,6 +8,8 @@
     "./api/enrich": "./api/enrich/index.ts",
     "./api/configurations": "./api/configurations.ts",
     "./api/errors": "./api/errors.ts",
+    "./api/discord": "./api/discord/queries.ts",
+    "./api/github": "./api/github/queries.ts",
     "./api/kloset": "./api/kloset/index.ts",
     "./api/pagination": "./api/pagination.ts",
     "./components": "./components/index.ts",

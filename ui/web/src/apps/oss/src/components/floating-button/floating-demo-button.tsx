@@ -1,3 +1,5 @@
+import { PLAKAR_DISCORD_INVITE } from "@plakar-ui/common/api/discord";
+import { PLAKAR_GITHUB_REPO } from "@plakar-ui/common/api/github";
 import { FloatingOverlayButton } from "@plakar-ui/common/components";
 import { useLocalStorage } from "@plakar-ui/common/hooks";
 import { Icon } from "@plakar-ui/ui/components";
@@ -51,7 +53,7 @@ export function FloatingDemoButton({ bottom }: FloatingDemoButtonProps) {
               <p>
                 Join us on{" "}
                 <a
-                  href="https://discord.gg/uuegtnF2Q5"
+                  href={`https://discord.gg/${PLAKAR_DISCORD_INVITE}`}
                   target="_blank"
                   className="text-accent hover:text-accent-hover hover:underline"
                 >
@@ -65,7 +67,7 @@ export function FloatingDemoButton({ bottom }: FloatingDemoButtonProps) {
               <p>
                 Star us on{" "}
                 <a
-                  href="https://github.com/PlakarKorp/plakar"
+                  href={`https://github.com/${PLAKAR_GITHUB_REPO}`}
                   target="_blank"
                   className="text-accent hover:text-accent-hover hover:underline"
                 >
