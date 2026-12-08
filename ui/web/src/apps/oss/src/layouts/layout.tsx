@@ -20,6 +20,7 @@ import { NotificationsDrawer } from "~/components/notifications/drawer";
 import { NotificationsIcon } from "~/components/notifications/icon";
 import { QuitDialog } from "~/components/quit/quit-dialog";
 import { StoppedScreen } from "~/components/quit/stopped-screen";
+import { sidebarSlots } from "~/components/sidebar-community/sidebar-slots";
 import { useApi } from "~/hooks/use-api";
 import { useNotificationToast } from "~/hooks/use-notification-toast";
 
@@ -134,6 +135,7 @@ function Shell({ repository, version, onQuit, children }: ShellProps) {
         footer={<KlosetDescription />}
         isDemo={demo_mode}
         onQuit={onQuit}
+        slots={sidebarSlots}
       >
         {children}
       </CommonLayout>

@@ -2,6 +2,8 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { discordKeys } from "./keys";
 
+export const PLAKAR_DISCORD_INVITE = "uuegtnF2Q5";
+
 export const DiscordServerMembersQueryOptions = (invite: string) =>
   queryOptions({
     queryKey: discordKeys.serverStats(invite),
