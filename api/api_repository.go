@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -129,6 +130,11 @@ func (ui *uiserver) repositoryInfo(w http.ResponseWriter, r *http.Request) error
 }
 
 func (ui *uiserver) repositorySnapshots(w http.ResponseWriter, r *http.Request) error {
+	query, err := requestQuery(r)
+	if err != nil {
+		return err
+	}
+
 	offset, err := QueryParamToUint32(r, "offset", 0, 0)
 	if err != nil {
 		return err
@@ -163,45 +169,47 @@ func (ui *uiserver) repositorySnapshots(w http.ResponseWriter, r *http.Request) 
 		return err
 	}
 
-	if !ui.norefresh {
-		if _, err := cached.RebuildStateFromStore(ui.ctx, ui.repository.Configuration().RepositoryID, ui.ctx.StoreConfig, false); err != nil {
-			return err
-		}
+	indexed, unreadable, err := ui.indexedSnapshots()
+	if err != nil {
+		return err
+	}
+	if len(unreadable) > 0 {
+		// The same one at every request: an error starts with its snapshot.
+		return slices.MinFunc(unreadable, func(a, b error) int {
+			return strings.Compare(a.Error(), b.Error())
+		})
 	}
 
+	source := sourceFilter(query)
 	totalSnapshots := int(0)
 	headers := make([]header.Header, 0)
-	for snapshotID, err := range ui.repository.ListSnapshots() {
-		if err != nil {
-			// XXX - temporarily ignore errors in List snapshots iteration, it is safe here
+	for _, h := range indexed {
+		if importerType != "" && (len(h.Sources) == 0 || !strings.EqualFold(h.Sources[0].Importer.Type, importerType)) {
 			continue
 		}
 
-		snap, err := snapshot.Load(ui.repository, snapshotID)
-		if err != nil {
-			return err
-		}
-
-		if importerType != "" && !strings.EqualFold(snap.Header.GetSource(0).Importer.Type, importerType) {
-			snap.Close()
+		if !matchesFilters(h, since, before, tags, path) {
 			continue
 		}
 
-		if !matchesFilters(snap.Header, since, before, tags, path) {
-			snap.Close()
+		if !hasSource(h, source) {
 			continue
 		}
 
-		headers = append(headers, *snap.Header)
+		headers = append(headers, *h)
 		totalSnapshots++
-		snap.Close()
 	}
 
 	if limit == 0 {
 		limit = uint32(len(headers))
 	}
 
-	header.SortHeaders(headers, sortKeys)
+	// The index hands the headers in no order. The identifier settles equal
+	// keys, and is the whole order under a key SortHeaders does not compare.
+	slices.SortFunc(headers, func(a, b header.Header) int {
+		return bytes.Compare(a.Identifier[:], b.Identifier[:])
+	})
+	header.SortHeaders(headers, append(sortKeys, "Identifier"))
 	if offset > uint32(len(headers)) {
 		headers = []header.Header{}
 	} else if offset+limit > uint32(len(headers)) {
@@ -234,6 +242,18 @@ func matchesFilters(h *header.Header, since, before time.Time, tags []string, pa
 	// A part of a source directory matches, so that "www" finds /var/www.
 	return path == "" || slices.ContainsFunc(h.Sources, func(source header.Source) bool {
 		return strings.Contains(source.Importer.Directory, path)
+	})
+}
+
+// hasSource tells whether one source of the snapshot passes the filter. A
+// snapshot without any source is matched as a source whose type, origin and
+// root are empty, as summarizeSources does.
+func hasSource(h *header.Header, matches func(header.Importer) bool) bool {
+	if len(h.Sources) == 0 {
+		return matches(header.Importer{})
+	}
+	return slices.ContainsFunc(h.Sources, func(source header.Source) bool {
+		return matches(source.Importer)
 	})
 }
 
