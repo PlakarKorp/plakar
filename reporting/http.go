@@ -106,7 +106,6 @@ func (s *Store) SendReportEntries(ctx context.Context, appCtx *appcontext.AppCon
 			return fmt.Errorf("failed to create http req: %w", err)
 		}
 		req.Header.Set("User-Agent", fmt.Sprintf("plakar/%s (%s/%s)", utils.VERSION, runtime.GOOS, runtime.GOARCH))
-		appCtx.GetLogger().Info("token: %s\n", token)
 		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 		req.Header.Set("Content-Type", "application/json")
 
