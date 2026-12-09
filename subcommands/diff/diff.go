@@ -272,6 +272,13 @@ func (cmd *Diff) diff_directories_recursive(out io.Writer, id1 string, fs1 fs.FS
 	}
 	sort.Strings(sortedNames)
 
+	// non VFS have their / stripped, reintroduce it for display only:
+	// path2 must stay relative to open entries from fs2.
+	display2 := path2
+	if !strings.HasPrefix(display2, "/") {
+		display2 = "/" + display2
+	}
+
 	for _, name := range sortedNames {
 		e1, ok1 := map1[name]
 		e2, ok2 := map2[name]
@@ -279,17 +286,12 @@ func (cmd *Diff) diff_directories_recursive(out io.Writer, id1 string, fs1 fs.FS
 		full1 := path.Join(path1, name)
 		full2 := path.Join(path2, name)
 
-		// non VFS have their / stripped, reintroduce it
-		if !strings.HasPrefix(path2, "/") {
-			path2 = "/" + path2 // Ensure pathname starts with a slash
-		}
-
 		switch {
 		case ok1 && !ok2:
 			fmt.Fprintf(out, "Only in %s: %s\n", path1, name)
 
 		case !ok1 && ok2:
-			fmt.Fprintf(out, "Only in %s: %s\n", path2, name)
+			fmt.Fprintf(out, "Only in %s: %s\n", display2, name)
 
 		case ok1 && ok2:
 			if e1.IsDir() && e2.IsDir() {
