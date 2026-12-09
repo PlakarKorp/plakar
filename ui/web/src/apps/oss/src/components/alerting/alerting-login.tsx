@@ -32,7 +32,7 @@ const CARD_ITEMS = [
 export function AlertingLogin() {
   return (
     <Main className="h-full">
-      <div className="m-auto flex h-full w-full flex-col items-center justify-center">
+      <div className="m-auto flex min-h-full w-full flex-col items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <Typography
             variant="heading"
@@ -50,7 +50,7 @@ export function AlertingLogin() {
         <div className="mt-8 mb-16 w-full overflow-auto text-center">
           <ol
             aria-label="Authenticated features"
-            className="inline-flex list-none gap-4"
+            className="inline-flex list-none gap-4 lg:flex-wrap lg:justify-center"
           >
             {CARD_ITEMS.map((props, index) => (
               <Card key={index} {...props} />
