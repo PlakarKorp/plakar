@@ -8,6 +8,7 @@ import (
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/subcommands"
+	"github.com/PlakarKorp/plakar/utils"
 	"github.com/dustin/go-humanize"
 	"github.com/spf13/cobra"
 )
@@ -106,7 +107,8 @@ func (cmd *DiagRepository) Execute(ctx *appcontext.AppContext, repo *repository.
 		if err != nil {
 			return 1, err
 		}
-		totalSize += snap.Header.GetSource(0).Summary.Directory.Size + snap.Header.GetSource(0).Summary.Below.Size
+		size, _ := utils.SourcesSummary(snap.Header.Sources)
+		totalSize += size
 		snap.Close()
 	}
 	fmt.Fprintf(ctx.Stdout, "Size: %s (%d bytes)\n", humanize.IBytes(totalSize), totalSize)

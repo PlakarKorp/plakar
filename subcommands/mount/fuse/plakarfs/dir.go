@@ -16,6 +16,7 @@ import (
 	"github.com/PlakarKorp/kloset/objects"
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/cached"
+	"github.com/PlakarKorp/plakar/utils"
 	"github.com/anacrolix/fuse"
 	fusefs "github.com/anacrolix/fuse/fs"
 )
@@ -117,7 +118,8 @@ func NewDirectory(pfs *plakarFS, vfs fs.FS, parent *Dir, pathname string) (*Dir,
 				dir.attr.Mode = os.ModeDir | 0o700
 				ts := snap.Header.Timestamp
 				dir.attr.Ctime, dir.attr.Mtime, dir.attr.Atime = ts, ts, ts
-				dir.attr.Size = snap.Header.GetSource(0).Summary.Directory.Size + snap.Header.GetSource(0).Summary.Below.Size
+				size, _ := utils.SourcesSummary(snap.Header.Sources)
+				dir.attr.Size = size
 			} else {
 				st, err := parent.Stat(path.Base(pathname))
 				if err != nil {
