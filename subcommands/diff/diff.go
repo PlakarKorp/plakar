@@ -244,8 +244,11 @@ func (cmd *Diff) diff_directories_recursive(out io.Writer, id1 string, fs1 fs.FS
 	entries1, err1 := fs.ReadDir(fs1, path1)
 	entries2, err2 := fs.ReadDir(fs2, path2)
 
-	if err1 != nil && err2 != nil {
-		return fmt.Errorf("cannot read both directories: %w / %w", err1, err2)
+	if err1 != nil {
+		return fmt.Errorf("read directory %s in snapshot %s: %w", path1, id1, err1)
+	}
+	if err2 != nil {
+		return fmt.Errorf("read directory %s in snapshot %s: %w", path2, id2, err2)
 	}
 
 	map1 := make(map[string]fs.DirEntry)

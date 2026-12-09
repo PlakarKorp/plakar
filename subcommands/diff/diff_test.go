@@ -142,10 +142,15 @@ func TestDiffDirectoriesRecursive(t *testing.T) {
 	require.Equal(t, 0, status)
 }
 
-func TestDiffRecursiveComparesSecondPath(t *testing.T) {
+func TestDiffRecursive(t *testing.T) {
 	local := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(local, "a.txt"), []byte("local\n"), 0644))
-	require.NoError(t, os.WriteFile(filepath.Join(local, "b.txt"), []byte("local b\n"), 0644))
+	cmp := filepath.Join(local, "cmp")
+	locked := filepath.Join(local, "locked")
+	require.NoError(t, os.Mkdir(cmp, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(cmp, "a.txt"), []byte("local\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(cmp, "b.txt"), []byte("local b\n"), 0644))
+	require.NoError(t, os.Mkdir(locked, 0))
+	t.Cleanup(func() { os.Chmod(locked, 0755) })
 
 	// mirror local in the snapshot, parents included
 	var files []ptesting.MockFile
@@ -153,8 +158,10 @@ func TestDiffRecursiveComparesSecondPath(t *testing.T) {
 		files = append([]ptesting.MockFile{ptesting.NewMockDir(dir[1:])}, files...)
 	}
 	files = append(files,
-		ptesting.NewMockFile(local[1:]+"/a.txt", 0644, "snapshot\n"),
-		ptesting.NewMockFile(local[1:]+"/b.txt", 0644, "snapshot b\n"),
+		ptesting.NewMockDir(cmp[1:]),
+		ptesting.NewMockFile(cmp[1:]+"/a.txt", 0644, "snapshot\n"),
+		ptesting.NewMockFile(cmp[1:]+"/b.txt", 0644, "snapshot b\n"),
+		ptesting.NewMockDir(locked[1:]),
 		ptesting.NewMockDir("left"),
 		ptesting.NewMockFile("left/a.txt", 0644, "left\n"),
 		ptesting.NewMockDir("right"),
@@ -162,9 +169,10 @@ func TestDiffRecursiveComparesSecondPath(t *testing.T) {
 	)
 
 	tests := []struct {
-		name string
-		args func(id string) []string
-		want []string
+		name    string
+		args    func(id string) []string
+		want    []string
+		wantErr string
 	}{
 		{
 			name: "two paths in snapshots",
@@ -173,8 +181,13 @@ func TestDiffRecursiveComparesSecondPath(t *testing.T) {
 		},
 		{
 			name: "snapshot against local filesystem",
-			args: func(id string) []string { return []string{id + ":" + local} },
+			args: func(id string) []string { return []string{id + ":" + cmp} },
 			want: []string{"-snapshot\n", "+local\n", "-snapshot b\n", "+local b\n"},
+		},
+		{
+			name:    "unreadable local directory",
+			args:    func(id string) []string { return []string{id + ":" + local} },
+			wantErr: "read directory " + locked[1:],
 		},
 	}
 
@@ -189,6 +202,11 @@ func TestDiffRecursiveComparesSecondPath(t *testing.T) {
 			cmd := &Diff{}
 			require.NoError(t, cmd.Parse(ctx, append([]string{"-recursive"}, tt.args(id)...)))
 			status, err := cmd.Execute(ctx, repo)
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				require.Equal(t, 1, status)
+				return
+			}
 			require.NoError(t, err)
 			require.Equal(t, 0, status)
 
