@@ -7,9 +7,10 @@ import { Illustration } from "@plakar-ui/ui/components";
 
 type FloatingDemoButtonProps = {
   bottom: string;
+  right: string;
 };
 
-export function FloatingDemoButton({ bottom }: FloatingDemoButtonProps) {
+export function FloatingDemoButton({ bottom, right }: FloatingDemoButtonProps) {
   const [hasSeenDemoInfo, setHasSeenDemoInfo] = useLocalStorage(
     "plakar_demo_info_seen",
     false
@@ -27,6 +28,7 @@ export function FloatingDemoButton({ bottom }: FloatingDemoButtonProps) {
       defaultOpen={!hasSeenDemoInfo}
       onOpenChange={handleChange}
       bottom={bottom}
+      right={right}
       content={
         <div className="relative flex flex-col gap-2 p-4 pb-0">
           <p>

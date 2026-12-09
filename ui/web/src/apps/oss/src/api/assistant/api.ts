@@ -34,6 +34,14 @@ export async function getAssistantStatus() {
   }
 }
 
+/** The server cannot continue a conversation: the next message opens another. */
+export class ConversationLostError extends Error {
+  constructor(reason: string) {
+    super(`${reason} Try again to start a new one from this question.`);
+    this.name = "ConversationLostError";
+  }
+}
+
 type SendAssistantMessageParams = {
   conversationId?: string;
   message: string;
@@ -54,19 +62,28 @@ export async function sendAssistantMessage({
   signal,
   onEvent,
 }: SendAssistantMessageParams) {
-  const res = await CallApi("/api/assistant/messages", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      conversation_id: conversationId,
-      message,
-      page,
-    }),
-    signal,
-  });
+  const { data: res } = await catchify(
+    () =>
+      CallApi("/api/assistant/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversation_id: conversationId,
+          message,
+          page,
+        }),
+        signal,
+      }),
+    APIResponseNotFoundError
+  );
 
+  if (!res) {
+    throw new ConversationLostError(
+      "The server no longer holds this conversation."
+    );
+  }
   if (!res.ok) {
-    throw new Error(await describeError(res));
+    throw await readError(res);
   }
   if (!res.body) {
     throw new Error("The assistant sent no answer.");
@@ -101,13 +118,17 @@ export async function sendAssistantMessage({
   }
 }
 
-async function describeError(res: Response) {
-  const fallback = `The assistant failed (HTTP ${res.status}).`;
-  try {
-    return AssistantErrorSchema.parse(await res.json()).error.message;
-  } catch {
-    return fallback;
+async function readError(res: Response) {
+  const parsed = AssistantErrorSchema.safeParse(
+    await res.json().catch(() => undefined)
+  );
+  if (!parsed.success) {
+    return new Error(`The assistant failed (HTTP ${res.status}).`);
   }
+  const { code, message } = parsed.data.error;
+  return code === "too-long"
+    ? new ConversationLostError("This conversation is too long to continue.")
+    : new Error(message);
 }
 
 /** Drops a conversation on the server; one it no longer holds is fine. */

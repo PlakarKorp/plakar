@@ -56,6 +56,7 @@ export * from "./logo/logo";
 export * from "./logo/types";
 export * from "./managed-string-list/managed-string-list";
 export * from "./markdown/markdown";
+export * from "./markdown/split-markdown";
 export * from "./menu/menu";
 export * from "./modal/modal";
 export * from "./multi-select/multi-select";

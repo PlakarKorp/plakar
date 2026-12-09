@@ -59,7 +59,7 @@ export function Header(contentProps: HeaderProps) {
       <ModalOverlay
         isOpen={open}
         onOpenChange={setOpen}
-        className="fixed inset-0 z-2 bg-black/50 data-[entering]:animate-[modal-fade_150ms] data-[exiting]:animate-[modal-fade_reverse_150ms] xl:hidden"
+        className="fixed inset-0 z-50 bg-black/50 data-[entering]:animate-[modal-fade_150ms] data-[exiting]:animate-[modal-fade_reverse_150ms] xl:hidden"
         isDismissable
       >
         <Modal className="bg-overlay fixed left-0 h-full w-70 overflow-hidden shadow-xl data-[entering]:animate-[modal-slide-right_200ms_ease-out] data-[exiting]:animate-[modal-slide-right_150ms_reverse_ease-in]">

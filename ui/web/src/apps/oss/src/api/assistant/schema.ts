@@ -54,7 +54,7 @@ export const AssistantEventSchema = z.discriminatedUnion("name", [
 export type AssistantEvent = z.infer<typeof AssistantEventSchema>;
 
 export const AssistantErrorSchema = z.object({
-  error: z.object({ message: z.string() }),
+  error: z.object({ code: z.string(), message: z.string() }),
 });
 
 // What the UI shows as a message is sent, so the model can resolve "this

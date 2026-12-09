@@ -45,10 +45,12 @@
     "react-syntax-highlighter": "^16.1.2",
     "recharts": "^3.10.1",
     "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
     "storybook": "^10.6.5",
     "tailwindcss": "^4.3.3",
     "tailwindcss-react-aria-components": "^2.2.0",
     "typescript": "^5.9.3",
+    "unified": "^11.0.5",
     "vite": "^8.3.8"
   }
 }
