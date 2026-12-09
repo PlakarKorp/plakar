@@ -149,6 +149,8 @@ func TestDiffRecursive(t *testing.T) {
 	require.NoError(t, os.Mkdir(cmp, 0755))
 	require.NoError(t, os.WriteFile(filepath.Join(cmp, "a.txt"), []byte("local\n"), 0644))
 	require.NoError(t, os.WriteFile(filepath.Join(cmp, "b.txt"), []byte("local b\n"), 0644))
+	require.NoError(t, os.Mkdir(filepath.Join(cmp, "sub"), 0755))
+	require.NoError(t, os.Mkdir(filepath.Join(cmp, "kind"), 0755))
 	require.NoError(t, os.Mkdir(locked, 0))
 	t.Cleanup(func() { os.Chmod(locked, 0755) })
 
@@ -161,6 +163,8 @@ func TestDiffRecursive(t *testing.T) {
 		ptesting.NewMockDir(cmp[1:]),
 		ptesting.NewMockFile(cmp[1:]+"/a.txt", 0644, "snapshot\n"),
 		ptesting.NewMockFile(cmp[1:]+"/b.txt", 0644, "snapshot b\n"),
+		ptesting.NewMockDir(cmp[1:]+"/sub"),
+		ptesting.NewMockFile(cmp[1:]+"/kind", 0644, "file\n"),
 		ptesting.NewMockDir(locked[1:]),
 		ptesting.NewMockDir("left"),
 		ptesting.NewMockFile("left/a.txt", 0644, "left\n"),
@@ -182,7 +186,11 @@ func TestDiffRecursive(t *testing.T) {
 		{
 			name: "snapshot against local filesystem",
 			args: func(id string) []string { return []string{id + ":" + cmp} },
-			want: []string{"-snapshot\n", "+local\n", "-snapshot b\n", "+local b\n"},
+			want: []string{
+				"-snapshot\n", "+local\n", "-snapshot b\n", "+local b\n",
+				"Common subdirectories: " + cmp + "/sub and " + cmp + "/sub\n",
+				"File type mismatch: " + cmp + "/kind vs " + cmp + "/kind\n",
+			},
 		},
 		{
 			name:    "unreadable local directory",

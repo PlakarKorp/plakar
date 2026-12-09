@@ -298,7 +298,7 @@ func (cmd *Diff) diff_directories_recursive(out io.Writer, id1 string, fs1 fs.FS
 
 		case ok1 && ok2:
 			if e1.IsDir() && e2.IsDir() {
-				fmt.Fprintf(out, "Common subdirectories: %s and %s\n", full1, full2)
+				fmt.Fprintf(out, "Common subdirectories: %s and %s\n", full1, path.Join(display2, name))
 				err := cmd.diff_directories_recursive(out, id1, fs1, full1, id2, fs2, full2)
 				if err != nil {
 					return err
@@ -323,7 +323,7 @@ func (cmd *Diff) diff_directories_recursive(out io.Writer, id1 string, fs1 fs.FS
 					return err
 				}
 			} else {
-				fmt.Fprintf(out, "File type mismatch: %s vs %s\n", full1, full2)
+				fmt.Fprintf(out, "File type mismatch: %s vs %s\n", full1, path.Join(display2, name))
 			}
 		}
 	}
