@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 
 	_ "github.com/PlakarKorp/integrations/fs/exporter"
@@ -139,6 +140,65 @@ func TestDiffDirectoriesRecursive(t *testing.T) {
 	status, err := cmd.Execute(ctx, repo)
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
+}
+
+func TestDiffRecursiveComparesSecondPath(t *testing.T) {
+	local := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(local, "a.txt"), []byte("local\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(local, "b.txt"), []byte("local b\n"), 0644))
+
+	// mirror local in the snapshot, parents included
+	var files []ptesting.MockFile
+	for dir := local; dir != "/"; dir = filepath.Dir(dir) {
+		files = append([]ptesting.MockFile{ptesting.NewMockDir(dir[1:])}, files...)
+	}
+	files = append(files,
+		ptesting.NewMockFile(local[1:]+"/a.txt", 0644, "snapshot\n"),
+		ptesting.NewMockFile(local[1:]+"/b.txt", 0644, "snapshot b\n"),
+		ptesting.NewMockDir("left"),
+		ptesting.NewMockFile("left/a.txt", 0644, "left\n"),
+		ptesting.NewMockDir("right"),
+		ptesting.NewMockFile("right/a.txt", 0644, "right\n"),
+	)
+
+	tests := []struct {
+		name string
+		args func(id string) []string
+		want []string
+	}{
+		{
+			name: "two paths in snapshots",
+			args: func(id string) []string { return []string{id + ":/left", id + ":/right"} },
+			want: []string{"-left\n", "+right\n"},
+		},
+		{
+			name: "snapshot against local filesystem",
+			args: func(id string) []string { return []string{id + ":" + local} },
+			want: []string{"-snapshot\n", "+local\n", "-snapshot b\n", "+local b\n"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bufOut := bytes.NewBuffer(nil)
+			repo, ctx := ptesting.GenerateRepository(t, bufOut, bytes.NewBuffer(nil), nil)
+			snap := ptesting.GenerateSnapshot(t, repo, files)
+			defer snap.Close()
+
+			id := hex.EncodeToString(snap.Header.GetIndexShortID())
+			cmd := &Diff{}
+			require.NoError(t, cmd.Parse(ctx, append([]string{"-recursive"}, tt.args(id)...)))
+			status, err := cmd.Execute(ctx, repo)
+			require.NoError(t, err)
+			require.Equal(t, 0, status)
+
+			out := bufOut.String()
+			require.NotContains(t, out, "Only in")
+			for _, w := range tt.want {
+				require.Contains(t, out, w)
+			}
+		})
+	}
 }
 
 func TestDiffMismatchedTypes(t *testing.T) {
