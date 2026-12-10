@@ -154,7 +154,8 @@ export function Assistant({ view }: AssistantProps) {
     if (isInPanel) {
       return "0px";
     }
-    return `${isOpen ? NESTOR_SIZE + 20 : NESTOR_SIZE - 32}px`;
+    // The same open or closed: opening the chat must not change the page.
+    return `${NESTOR_SIZE - 32}px`;
   };
 
   const presentButton = points.length > 0 && (

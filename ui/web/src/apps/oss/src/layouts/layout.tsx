@@ -143,6 +143,7 @@ function Shell({ repository, version, onQuit, children }: ShellProps) {
         {/* A docked chat narrows the page, not the screen: what depends on
             the room left asks this container. */}
         <div
+          ref={assistant.pageRef}
           className="@container/page relative h-full transition-[margin] duration-280 ease-out motion-reduce:transition-none"
           style={{ marginRight: assistant.pageInset }}
         >
