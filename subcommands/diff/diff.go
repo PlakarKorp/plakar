@@ -177,7 +177,7 @@ func (cmd *Diff) diff_pathnames(out io.Writer, id1 string, vfs1 fs.FS, pathname1
 
 	if st1.IsDir() && st2.IsDir() {
 		if cmd.Recursive {
-			return cmd.diff_directories_recursive(out, id1, vfs1, pathname1, id2, vfs2, pathname1)
+			return cmd.diff_directories_recursive(out, id1, vfs1, pathname1, id2, vfs2, pathname2)
 		}
 		return cmd.diff_directories_flat(out, pathname1, fsobj1, pathname2, fsobj2)
 	} else if st1.IsDir() || st2.IsDir() {
@@ -244,8 +244,11 @@ func (cmd *Diff) diff_directories_recursive(out io.Writer, id1 string, fs1 fs.FS
 	entries1, err1 := fs.ReadDir(fs1, path1)
 	entries2, err2 := fs.ReadDir(fs2, path2)
 
-	if err1 != nil && err2 != nil {
-		return fmt.Errorf("cannot read both directories: %w / %w", err1, err2)
+	if err1 != nil {
+		return fmt.Errorf("read directory %s in snapshot %s: %w", path1, id1, err1)
+	}
+	if err2 != nil {
+		return fmt.Errorf("read directory %s in snapshot %s: %w", path2, id2, err2)
 	}
 
 	map1 := make(map[string]fs.DirEntry)
@@ -272,6 +275,13 @@ func (cmd *Diff) diff_directories_recursive(out io.Writer, id1 string, fs1 fs.FS
 	}
 	sort.Strings(sortedNames)
 
+	// non VFS have their / stripped, reintroduce it for display only:
+	// path2 must stay relative to open entries from fs2.
+	display2 := path2
+	if !strings.HasPrefix(display2, "/") {
+		display2 = "/" + display2
+	}
+
 	for _, name := range sortedNames {
 		e1, ok1 := map1[name]
 		e2, ok2 := map2[name]
@@ -279,21 +289,16 @@ func (cmd *Diff) diff_directories_recursive(out io.Writer, id1 string, fs1 fs.FS
 		full1 := path.Join(path1, name)
 		full2 := path.Join(path2, name)
 
-		// non VFS have their / stripped, reintroduce it
-		if !strings.HasPrefix(path2, "/") {
-			path2 = "/" + path2 // Ensure pathname starts with a slash
-		}
-
 		switch {
 		case ok1 && !ok2:
 			fmt.Fprintf(out, "Only in %s: %s\n", path1, name)
 
 		case !ok1 && ok2:
-			fmt.Fprintf(out, "Only in %s: %s\n", path2, name)
+			fmt.Fprintf(out, "Only in %s: %s\n", display2, name)
 
 		case ok1 && ok2:
 			if e1.IsDir() && e2.IsDir() {
-				fmt.Fprintf(out, "Common subdirectories: %s and %s\n", full1, full2)
+				fmt.Fprintf(out, "Common subdirectories: %s and %s\n", full1, path.Join(display2, name))
 				err := cmd.diff_directories_recursive(out, id1, fs1, full1, id2, fs2, full2)
 				if err != nil {
 					return err
@@ -318,7 +323,7 @@ func (cmd *Diff) diff_directories_recursive(out io.Writer, id1 string, fs1 fs.FS
 					return err
 				}
 			} else {
-				fmt.Fprintf(out, "File type mismatch: %s vs %s\n", full1, full2)
+				fmt.Fprintf(out, "File type mismatch: %s vs %s\n", full1, path.Join(display2, name))
 			}
 		}
 	}
