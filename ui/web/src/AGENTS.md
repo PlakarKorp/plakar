@@ -46,6 +46,8 @@ pnpm --filter ./apps/oss check-ts
 
 Tests must always pass. Run `pnpm run check` to validate everything before committing.
 
+Tests are `*.test.ts(x)` files next to the code they cover, run by Vitest. In `apps/oss` they run in happy-dom (`vitest.config.ts`) and render components with `@testing-library/react`. A test gives its components their data: `src/test/setup.ts` fails one that calls `fetch`.
+
 TanStack Devtools (Query + Router) are available in dev mode when `VITE_DEVTOOLS=true`.
 
 ## Architecture
@@ -58,7 +60,7 @@ Shared packages:
 
 ### Common patterns
 
-**Routing:** TanStack Router with file-based routes. Routes live in `src/routes/`; `routeTree.gen.ts` is auto-generated — do not edit manually. Route files use `_layout/$param.lazy.tsx` for code-split routes. Search params are validated with Zod schemas directly in route files.
+**Routing:** TanStack Router with file-based routes. Routes live in `src/routes/`; `routeTree.gen.ts` is auto-generated — do not edit manually. Route files use `_layout/$param.lazy.tsx` for code-split routes. Search params are validated with a Zod schema in the route's `validateSearch`. A schema a component reads too, such as a table's page and filters, lives next to that component and the route passes it to `validateSearch`.
 
 **Server state:** TanStack Query (React Query v5) with a 5-second `staleTime` default. The `QueryClient` is instantiated in `main.tsx` and provided through context in `__root.tsx`. Retries are disabled for 4xx errors (except 429).
 
