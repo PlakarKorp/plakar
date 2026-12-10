@@ -480,7 +480,7 @@ func (cmd *Backup) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Re
 		},
 		URN:    "",
 		URNID:  "",
-		Errors: int(src.Summary.Directory.Errors + src.Summary.Below.Errors),
+		Errors: src.Summary.Directory.Errors + src.Summary.Below.Errors,
 	}
 
 	report := &reporting.Report{
