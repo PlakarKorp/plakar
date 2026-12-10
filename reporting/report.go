@@ -37,7 +37,7 @@ type BackupReport struct {
 	DataClasses          []string      `json:"data_classes"`
 	LogicalSize          uint64        `json:"logical_size"`
 	Content              BackupContent `json:"content"`
-	Errors               int           `json:"errors"`
+	Errors               uint64        `json:"errors"`
 	Store                StoreIO       `json:"store"`
 	URN                  string        `json:"urn"`
 	URNID                string        `json:"urnid"`
