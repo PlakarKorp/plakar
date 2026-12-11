@@ -138,6 +138,8 @@ See the [documentation](https://www.plakar.io/docs/community) for the full list 
 
 https://www.plakar.io/docs/community
 
+The documentation is versioned per minor release: pages under `v1.1.0` cover every 1.1.x release, including the latest one.
+
 - [Quickstart](https://www.plakar.io/docs/community/v1.1.0/quickstart/first-backup)
 - [Command reference](https://www.plakar.io/docs/community/v1.1.0/references/commands)
 - [Integrations](https://www.plakar.io/integrations)
