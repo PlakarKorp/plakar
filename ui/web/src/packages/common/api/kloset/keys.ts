@@ -37,6 +37,14 @@ export const klosetKeys = {
   snapshotVfs: (params: SnapshotVFSKeyParams) =>
     [...klosetKeys.all(), "snapshots.getVFS", params] as const,
 
+  snapshotMails: (params: {
+    repository: string | undefined;
+    snapshot: string;
+    source: number;
+    path: string;
+    pagination: PaginationParams;
+  }) => [...klosetKeys.all(), "snapshot.mails", params] as const,
+
   snapshotErrors: (params: {
     repository: string | undefined;
     snapshot: string;

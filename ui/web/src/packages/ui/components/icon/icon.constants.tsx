@@ -109,6 +109,7 @@ export const IconTypes = [
   "md-audio-file",
   "md-error",
   "md-file-copy",
+  "md-flag",
   "md-folder",
   "md-folder-zip",
   "md-image",

@@ -1,4 +1,8 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  skipToken,
+} from "@tanstack/react-query";
 
 import { ContentType } from "../enrich/content_type";
 import { APIResponseNotFoundError } from "../errors";
@@ -14,6 +18,7 @@ import {
   getSnapshotFn,
   getSnapshotPathChunksFn,
   getSnapshotPathErrorsFn,
+  getSnapshotPathMailsFn,
   getSnapshotPathFn,
   getSnapshotsListFn,
   ReadFileParams,
@@ -135,6 +140,20 @@ export const SnapshotVFSQueryOptions = (
     refetchOnWindowFocus: false,
     refetchOnMount: false,
     refetchOnReconnect: false,
+    staleTime: Infinity,
+  });
+
+export const SnapshotMailsQueryOptions = (
+  api: KlosetAPI,
+  ...props: Parameters<getSnapshotPathMailsFn>
+) =>
+  queryOptions({
+    queryKey: klosetKeys.snapshotMails(props[0]),
+    queryFn: api.getSnapshotPathMails
+      ? () => api.getSnapshotPathMails!(...props)
+      : skipToken,
+    // Snapshots content is immutable, so we don't need to refetch it.
+    refetchOnWindowFocus: false,
     staleTime: Infinity,
   });
 

@@ -9,6 +9,7 @@ export const BROWSE_VIEW_IDS = [
   "videos",
   "music",
   "documents",
+  "mails",
 ] as const;
 
 export type BrowseViewId = (typeof BROWSE_VIEW_IDS)[number];
@@ -72,6 +73,14 @@ export const BROWSE_VIEWS: BrowseView[] = [
     matches: isDocumentContentType,
     kind: "document",
   },
+  {
+    // Listed by its own endpoint, not by content type: the summary does not
+    // count mails, so browser.tsx fills in its count.
+    id: "mails",
+    name: "Mails",
+    icon: "envelope",
+    matches: () => false,
+  },
 ];
 
 export function viewerKind(contentType: string): ViewerKind | null {
@@ -103,6 +112,7 @@ export function browseViewCounts(
     videos: counted?.MIME_video ?? 0,
     music: counted?.MIME_audio ?? 0,
     documents: counted?.MIME_text ?? 0,
+    mails: 0,
   };
 }
 
@@ -119,7 +129,8 @@ export function emptyBrowseViews(entry: VFSEntryType): Set<BrowseViewId> {
     (directory?.MIME_text ?? 0) + (directory?.MIME_application ?? 0) > 0;
   return new Set(
     BROWSE_VIEW_IDS.filter((id) =>
-      id === "all"
+      // The summary does not count mails: browser.tsx decides on that view.
+      id === "all" || id === "mails"
         ? false
         : id === "documents"
           ? !mayHoldDocuments
@@ -144,6 +155,7 @@ export function searchViewCounts(
     videos: count("videos"),
     music: count("music"),
     documents: count("documents"),
+    mails: 0,
   };
 }
 
@@ -151,7 +163,9 @@ export function emptySearchViews(
   counts: Record<BrowseViewId, number>
 ): Set<BrowseViewId> {
   return new Set(
-    BROWSE_VIEW_IDS.filter((id) => id !== "all" && counts[id] === 0)
+    BROWSE_VIEW_IDS.filter(
+      (id) => id !== "all" && id !== "mails" && counts[id] === 0
+    )
   );
 }
 

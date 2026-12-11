@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import std_path from "path";
 import { useCallback } from "react";
 
-import { withExchangeItemType } from "@plakar-ui/common/api/enrich";
+import { withMailType } from "@plakar-ui/common/api/enrich";
 import { FileIcon } from "@plakar-ui/common/components";
 
 import {
@@ -89,7 +89,7 @@ export function MountDetailsPanel({
             key={path}
             variant="panel"
             name={fileName}
-            contentType={withExchangeItemType(fileName, data.content_type)}
+            contentType={withMailType(fileName, data.content_type)}
             getUrl={(params) => data.getPublicURL(params)}
           />
         )

@@ -7,6 +7,7 @@ import {
   getSnapshotFn,
   getSnapshotPathChunksFn,
   getSnapshotPathChildrenFn,
+  getSnapshotPathMailsFn,
   getSnapshotPathErrorsFn,
   getSnapshotPathFn,
   getSnapshotPathSearchFn,
@@ -33,6 +34,8 @@ export type KlosetAPI = {
   downloadSnapshotVFS: downloadSnapshotVFSFn;
   getSnapshotPathChunks: getSnapshotPathChunksFn;
   generateSnapshotSignedURL: generateSnapshotSignedURLFn;
+  // Lists a folder as a mailbox. Only the control plane has it.
+  getSnapshotPathMails?: getSnapshotPathMailsFn;
 
   mount?: {
     get: getMountFn;
