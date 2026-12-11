@@ -31,7 +31,7 @@ export function MailList({
   return (
     <ul
       aria-label="Mails"
-      className="border-secondary @container flex flex-col rounded-md border"
+      className="border-secondary bg-primary @container flex flex-col overflow-hidden rounded-lg border"
     >
       {items.map((item) => (
         <li
@@ -111,13 +111,15 @@ function MailRow({
           )}
         >
           {mail.flagged && (
-            <span
-              role="img"
-              aria-label="Flagged at backup time"
-              className="text-warning"
-            >
-              <Icon type="md-flag" size="sm" />
-            </span>
+            <Tooltip label="Flagged at backup time" excludeFromTabOrder>
+              <span
+                role="img"
+                aria-label="Flagged at backup time"
+                className="text-warning relative z-10 flex"
+              >
+                <Icon type="md-flag" size="sm" />
+              </span>
+            </Tooltip>
           )}
           {mail.date && mailDate(mail.date.Date)}
         </span>
