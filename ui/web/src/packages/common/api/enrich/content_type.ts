@@ -10,10 +10,22 @@ const TEXT_APPLICATION_TYPES = [
 // kloset stores as application/octet-stream. The UI gives them this type.
 export const EXCHANGE_ITEM_TYPE = "application/x-ms-exchange-item";
 
-export function withExchangeItemType(name: string, contentType: string) {
+// kloset types a mail by its first header line: one that starts with
+// MIME-Version: or an X- header is stored as text/plain. The name says it is
+// a mail.
+export function withMailType(name: string, contentType: string) {
   const isBinary =
     contentType === "" || contentType.startsWith("application/octet-stream");
-  return isBinary && /\.fts$/i.test(name) ? EXCHANGE_ITEM_TYPE : contentType;
+  if (isBinary && /\.fts$/i.test(name)) {
+    return EXCHANGE_ITEM_TYPE;
+  }
+  if (
+    (isBinary || contentType.startsWith("text/plain")) &&
+    /\.eml$/i.test(name)
+  ) {
+    return "message/rfc822";
+  }
+  return contentType;
 }
 
 export function ContentType(value: string) {

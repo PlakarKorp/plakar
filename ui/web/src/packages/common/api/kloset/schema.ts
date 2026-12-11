@@ -8,7 +8,7 @@ import {
   Mode,
   Path,
   Size,
-  withExchangeItemType,
+  withMailType,
 } from "../enrich";
 import { PaginationParams } from "../pagination";
 
@@ -407,7 +407,7 @@ export const VFSEntrySchema = z
         (data.parent_path.endsWith("/") ? "" : "/") +
         data.file_info.name
     ),
-    contentType: withExchangeItemType(
+    contentType: withMailType(
       data.file_info.name,
       data.object?.content_type ?? data.content_type ?? ""
     ),
