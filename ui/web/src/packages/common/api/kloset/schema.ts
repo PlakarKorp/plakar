@@ -420,6 +420,56 @@ export const getSnapshotPathChildrenSchema = z.object({
   items: z.array(VFSEntrySchema),
 });
 
+const MailboxFolderSchema = z.object({
+  kind: z.literal("folder"),
+  path: z.string(),
+  name: z.string(),
+});
+
+const MailboxMailSchema = z
+  .object({
+    kind: z.literal("mail"),
+    path: z.string(),
+    name: z.string(),
+    from_name: z.string().optional(),
+    from_address: z.string().optional(),
+    subject: z.string().optional(),
+    date: z.string().transform(Date).optional(),
+    read: z.boolean().nullable(),
+    flagged: z.boolean(),
+    unreadable: z.boolean().optional(),
+  })
+  .transform((data) => ({
+    kind: data.kind,
+    path: data.path,
+    name: data.name,
+    fromName: data.from_name ?? "",
+    fromAddress: data.from_address ?? "",
+    subject: data.subject ?? "",
+    date: data.date ?? null,
+    read: data.read,
+    flagged: data.flagged,
+    unreadable: data.unreadable ?? false,
+  }));
+
+export const getSnapshotPathMailsSchema = z.object({
+  total: z.number(),
+  mails: z.number(),
+  items: z.array(z.union([MailboxFolderSchema, MailboxMailSchema])),
+});
+
+export type MailboxItemType = z.infer<
+  typeof getSnapshotPathMailsSchema
+>["items"][number];
+
+export type getSnapshotPathMailsFn = (props: {
+  repository: string | undefined;
+  snapshot: string;
+  source: number;
+  path: string;
+  pagination: PaginationParams;
+}) => Promise<z.infer<typeof getSnapshotPathMailsSchema>>;
+
 export type getSnapshotPathChildrenFn = (props: {
   repository: string | undefined;
   snapshot: string;

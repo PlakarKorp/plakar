@@ -7,6 +7,8 @@ type ViewSwitcherProps = {
   // Left out while searching: the summary does not count the results.
   counts?: Record<BrowseViewId, number>;
   emptyViews?: ReadonlySet<BrowseViewId>;
+  // Views this app or this directory does not offer at all.
+  hiddenViews?: ReadonlySet<BrowseViewId>;
   onChange: (view: BrowseViewId) => void;
   className?: string;
 };
@@ -19,10 +21,12 @@ export function ViewSwitcher({
   view,
   counts,
   emptyViews,
+  hiddenViews,
   onChange,
   className,
 }: ViewSwitcherProps) {
-  const items = BROWSE_VIEWS.map((item) => {
+  const shown = BROWSE_VIEWS.filter((item) => !hiddenViews?.has(item.id));
+  const items = shown.map((item) => {
     const count = counts?.[item.id];
     return {
       id: item.id,
