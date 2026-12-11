@@ -65,6 +65,19 @@ plakar at /var/backups ui
 
 Prebuilt binaries and a Debian/Ubuntu apt repository are also available: see [Installation](https://www.plakar.io/docs/community/v1.1.0/quickstart/installation/). For a full walkthrough, see the [quickstart guide](https://www.plakar.io/docs/community/v1.1.0/quickstart/first-backup).
 
+## Back up to S3
+
+A store can live directly in any S3-compatible bucket:
+
+```sh
+plakar pkg add s3
+plakar store add mybucket location=s3://<endpoint>/<bucket> access_key=<key-id> secret_access_key=<secret>
+plakar at @mybucket create
+plakar at @mybucket backup /etc
+```
+
+Prebuilt packages need `plakar login`. Without an account, `plakar pkg build s3` builds the open source integration from source. See the [S3 integration page](https://www.plakar.io/docs/community/v1.1.0/integrations/s3/).
+
 ## Installation
 
 ### Homebrew
