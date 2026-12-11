@@ -27,6 +27,8 @@ Back up anything, store anywhere, restore everywhere, with zero-trust encryption
 
 Plakar is an open-source backup solution powered by [Kloset](https://www.plakar.io/posts/2025-04-29/kloset-the-immutable-data-store) and [ptar](https://www.plakar.io/posts/2025-06-27/it-doesnt-make-sense-to-wrap-modern-data-in-a-1979-format-introducing-.ptar/). It creates snapshots of your data, stores them in an encrypted and deduplicated store, and lets you inspect, verify, and restore them later.
 
+Plakar has been developed in the open since March 2021. Releases are listed on the [releases page](https://github.com/PlakarKorp/plakar/releases), with notes in [CHANGELOG.md](./CHANGELOG.md).
+
 Plakar stores backups in a [Kloset](https://www.plakar.io/posts/2025-04-29/kloset-the-immutable-data-store), an open-source, immutable data store that enables the implementation of advanced data protection scenarios.
 
 Through [integrations](https://www.plakar.io/integrations), Plakar can back up and restore databases, Kubernetes workloads, object stores, and other sources alongside regular files.
