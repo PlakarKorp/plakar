@@ -120,6 +120,8 @@ plakar pkg add <integration>
 plakar at /var/backups sync to @s3
 ```
 
+**Retention.** `plakar at @mybucket prune -days 7 -per-day 1 -months 12 -per-month 1` keeps one snapshot a day for a week and one a month for a year. It only prints what it would delete until you add `-apply`. `plakar maintenance` then frees the space, after a 7-day delay.
+
 **Scheduled backups.** Plakar does not run as a daemon. To back up on a schedule, run `plakar backup` from a systemd timer or cron. See [Scheduling backups](https://www.plakar.io/docs/community/v1.1.0/guides/setup-scheduler-daily-backups/).
 
 ```sh
