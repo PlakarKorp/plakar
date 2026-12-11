@@ -14,7 +14,7 @@ require (
 	github.com/PlakarKorp/kloset v1.2.0-beta.2
 	github.com/PlakarKorp/pkg v1.1.12-0.20261117111854-19a20cca66c7
 	github.com/alecthomas/chroma v0.10.0
-	github.com/anacrolix/fuse v0.3.3-0.20260723023734-9e1272bc0085
+	github.com/anacrolix/fuse v0.5.0
 	github.com/anthropics/anthropic-sdk-go v1.84.0
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/charmbracelet/glamour v1.0.0
