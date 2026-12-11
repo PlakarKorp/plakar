@@ -1,10 +1,13 @@
 import clsx from "clsx";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { Components, ExtraProps } from "react-markdown";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { dracula as dark } from "react-syntax-highlighter/dist/esm/styles/prism";
 import remarkGfm from "remark-gfm";
 
 import { Typography } from "..";
+
+export type MarkdownComponents = Components;
+export type MarkdownElement = NonNullable<ExtraProps["node"]>;
 
 type MarkdownProps = {
   content: string;
@@ -19,12 +22,16 @@ type MarkdownProps = {
   // sm renders smaller headings and text, for content shown inside a modal
   // or a card.
   size?: "md" | "sm";
+
+  // components replaces how some elements are rendered.
+  components?: MarkdownComponents;
 };
 
 export function Markdown({
   content,
   urlImageTransform = (url) => url,
   size = "md",
+  components,
 }: MarkdownProps) {
   const compact = size === "sm";
 
@@ -249,6 +256,7 @@ export function Markdown({
               />
             );
           },
+          ...components,
         }}
       >
         {content}

@@ -7,8 +7,12 @@ import {
   PLAKAR_GITHUB_REPO,
 } from "@plakar-ui/common/api/github";
 import { type SidebarSlotContext } from "@plakar-ui/common/layouts";
-import IllustrationHello from "@plakar-ui/ui/assets/plakar-illustration-hello.svg";
-import { Button, Icon, Typography } from "@plakar-ui/ui/components";
+import {
+  Button,
+  Icon,
+  Illustration,
+  Typography,
+} from "@plakar-ui/ui/components";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-aria-components";
 
@@ -33,10 +37,10 @@ export function CommunityBlock({ context }: CommunityBlockProps) {
         <Typography size="xs" className="text-on-brand">
           Get help, help others
         </Typography>
-        <img
+        <Illustration
+          type="default"
           alt=""
-          src={IllustrationHello}
-          className="absolute top-0 right-2 h-[54px]"
+          className="absolute right-2 -bottom-7 h-[78px]"
         />
       </div>
       <div className="flex flex-col gap-2 p-2">

@@ -9,6 +9,7 @@ type FloatingOverlayButtonProps = {
   onOpenChange?: (open: boolean) => void;
   content: ReactNode;
   bottom?: string;
+  right?: string;
 };
 
 export function FloatingOverlayButton({
@@ -17,6 +18,7 @@ export function FloatingOverlayButton({
   onOpenChange,
   content,
   bottom,
+  right,
 }: FloatingOverlayButtonProps) {
   const [open, setOpen] = useState(defaultOpen);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -65,7 +67,7 @@ export function FloatingOverlayButton({
     <div
       ref={rootRef}
       className="fixed right-6 bottom-6 z-100 flex items-end justify-end md:right-8 md:bottom-8"
-      style={{ bottom }}
+      style={{ bottom, right }}
     >
       <div
         aria-hidden={!open}
