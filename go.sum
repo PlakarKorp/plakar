@@ -19,8 +19,8 @@ github.com/PlakarKorp/integration-sdk v1.1.6 h1:/3EOYlPLhrFDg4QJZkpvdy8ViOSWoPoP
 github.com/PlakarKorp/integration-sdk v1.1.6/go.mod h1:y6fNrqPDScbKaPEI/nSxvUR1cUSoDmefJNgtko8u4Xw=
 github.com/PlakarKorp/integrations/fs v1.1.12 h1:pRMhbnnG3t423fibupvOOiOhW9cBVk51dL/Ijul4MU0=
 github.com/PlakarKorp/integrations/fs v1.1.12/go.mod h1:6/lVAx3camjxatMc7u2Elw6nlyBbI9JupH+qCsUJRvU=
-github.com/PlakarKorp/integrations/http v1.1.6-0.20261117103450-caa46c96685b h1:q4WtGEDLVMsGQabEjXmmo4b240xmRQZfUSLSUZLXJHs=
-github.com/PlakarKorp/integrations/http v1.1.6-0.20261117103450-caa46c96685b/go.mod h1:ZBqULSBYdPatT80N3wrKh154dyn/xNFhpD93jQLxfbg=
+github.com/PlakarKorp/integrations/http v1.1.6 h1:ImHvAy4xRH3X3WofPhW+e6p+E2Fii6SQ3oODpsT1dVA=
+github.com/PlakarKorp/integrations/http v1.1.6/go.mod h1:HU8wNppKLwS7AGeemZEc0yHPYfwCvVUrqkSmOo++7L8=
 github.com/PlakarKorp/integrations/ptar v1.1.3-0.20261117104921-4ab1dbbeb267 h1:Y49qGiSjMvsiqZZtmRgxMEydFgfEgjS5Iuv98KgcVtc=
 github.com/PlakarKorp/integrations/ptar v1.1.3-0.20261117104921-4ab1dbbeb267/go.mod h1:TDXDw3M0QHJuW3OuO3wTwsGDhKeAaFs+kMjrXj4AvTA=
 github.com/PlakarKorp/integrations/stdio v1.1.2 h1:4Ft+QD+AVN9NT+ah57VzZ7aHJsnNqZ1qKKRdQNdrJwg=
