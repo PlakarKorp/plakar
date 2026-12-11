@@ -22,11 +22,17 @@ export type NavigationProps = Pick<
   | "isOffline"
   | "onQuit"
   | "slots"
->;
+> & {
+  /** Folds the sidebar, whatever the user chose, to leave room to the page. */
+  isFolded?: boolean;
+};
 
-export function Navigation(contentProps: NavigationProps) {
+export function Navigation({
+  isFolded = false,
+  ...contentProps
+}: NavigationProps) {
   const { isLgUp, isXlUp } = useBreakpoint();
-  const forceCollapse = useForceCollapse();
+  const forceCollapse = useForceCollapse() || isFolded;
 
   const [shouldExpand, setShouldExpand] = useState(true);
   const [shouldHoverExpand, setShouldHoverExpand] = useState(false);

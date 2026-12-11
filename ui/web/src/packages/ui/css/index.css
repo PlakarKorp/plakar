@@ -66,6 +66,13 @@ Supported variables:
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Where an app names its page container "page": it has little room left. */
+@custom-variant page-narrow {
+  @container page (width < 860px) {
+    @slot;
+  }
+}
+
 /* Color scheme: render controls in light or dark mode (ie: scrollbar) */
 :root {
   color-scheme: light;

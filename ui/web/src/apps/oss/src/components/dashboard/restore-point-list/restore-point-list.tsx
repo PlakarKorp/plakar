@@ -38,6 +38,7 @@ function RestorePointRow({ point }: { point: RestorePointListItem }) {
     <Link
       href={point.link}
       aria-label={`Restore point ${point.id}`}
+      data-restore-point={point.id}
       className="border-secondary hover:bg-primary-hover data-focus-visible:outline-focus flex items-center gap-3 border-b px-4 py-2.5 whitespace-nowrap outline-0 data-focus-visible:outline-2 data-focus-visible:-outline-offset-2"
     >
       <span
@@ -57,7 +58,7 @@ function RestorePointRow({ point }: { point: RestorePointListItem }) {
       <Typography
         as="span"
         size="sm"
-        className="text-tertiary hidden w-28 shrink-0 truncate md:block"
+        className="text-tertiary hidden w-28 shrink-0 truncate md:@min-[520px]:block"
       >
         {point.createdAt.relativeToNow()}
       </Typography>
@@ -91,7 +92,7 @@ function RestorePointRow({ point }: { point: RestorePointListItem }) {
             as="span"
             size="sm"
             title="Duration"
-            className="text-tertiary hidden min-w-14 items-center justify-end gap-1 tabular-nums md:flex"
+            className="text-tertiary hidden min-w-14 items-center justify-end gap-1 tabular-nums md:@min-[520px]:flex"
           >
             <Icon type="clock" size="xs" />
             {point.duration}
@@ -107,7 +108,7 @@ function RestorePointRow({ point }: { point: RestorePointListItem }) {
         <Typography
           as="span"
           size="sm"
-          className="text-tertiary hidden w-24 text-right tabular-nums md:block"
+          className="text-tertiary hidden w-24 text-right tabular-nums md:@min-[520px]:block"
         >
           {itemsLabel(point.items)}
         </Typography>
@@ -122,7 +123,7 @@ export function RestorePointList({
   points: RestorePointListItem[];
 }) {
   return (
-    <div className="flex flex-col">
+    <div className="@container flex flex-col">
       {points.map((point, index) => {
         const label = point.createdAt.toDayLabel();
         const isNewDay =
