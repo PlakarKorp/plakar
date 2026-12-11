@@ -63,12 +63,13 @@ func (s *Store) SendReportEntries(ctx context.Context, appCtx *appcontext.AppCon
 		return nil
 	}
 
+	batchSize := BATCH_SIZE
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 
-		reports, err := s.GetUnsentReports(BATCH_SIZE)
+		reports, err := s.GetUnsentReports(batchSize)
 		if err != nil {
 			return fmt.Errorf("failed to fetch unsent reports: %w", err)
 		}
@@ -116,6 +117,10 @@ func (s *Store) SendReportEntries(ctx context.Context, appCtx *appcontext.AppCon
 		res.Body.Close()
 
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
+			if res.StatusCode == http.StatusRequestEntityTooLarge && batchSize > 1 {
+				batchSize = max(1, 2*batchSize/3)
+				continue
+			}
 			return fmt.Errorf("request failed with status %s", res.Status)
 		}
 
@@ -124,7 +129,7 @@ func (s *Store) SendReportEntries(ctx context.Context, appCtx *appcontext.AppCon
 			return fmt.Errorf("failed to mark reports as sent: %w", err)
 		}
 
-		if len(reports) < BATCH_SIZE {
+		if len(reports) < batchSize {
 			// last batch we can stop
 			return nil
 		}
