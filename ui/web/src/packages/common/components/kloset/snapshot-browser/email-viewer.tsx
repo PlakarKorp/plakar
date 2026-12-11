@@ -8,6 +8,7 @@ import {
   SegmentedControl,
   Spinner,
   Tag,
+  Tooltip,
   Typography,
 } from "@plakar-ui/ui/components";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Size } from "@plakar-ui/common/api/enrich";
 import { readSnapshotFile } from "@plakar-ui/common/api/kloset";
+import { useTheme } from "@plakar-ui/common/hooks";
 import { triggerBlobDownload } from "@plakar-ui/common/utils";
 
 import {
@@ -184,9 +186,13 @@ function EmailHeader({
           {email.subject || "(no subject)"}
         </Typography>
         {flags && !flags.read && (
-          <Tag size="xs" variant="blue">
-            Unread
-          </Tag>
+          <Tooltip label="Unread at backup time">
+            <span role="button" className="flex">
+              <Tag size="xs" variant="blue">
+                Unread
+              </Tag>
+            </span>
+          </Tooltip>
         )}
         {flags?.flagged && (
           <Tag size="xs" variant="yellow">
@@ -352,6 +358,7 @@ function EmailBody({
   email: ParsedEmail;
   remoteContent: boolean;
 }) {
+  const { value: scheme } = useTheme();
   const srcDoc = useMemo(
     () => email.html && bodyDocument(email.html, { remoteContent }),
     [email.html, remoteContent]
@@ -366,8 +373,11 @@ function EmailBody({
         title="Email body"
         srcDoc={srcDoc}
         sandbox="allow-popups allow-popups-to-escape-sandbox"
-        className="border-secondary min-h-0 w-full flex-1 rounded-md border bg-white"
-        style={{ colorScheme: "light" }}
+        // A mail with a dark version follows the app theme. Any other keeps the
+        // colors it was written with, as a page laid on the panel: forcing ours
+        // would leave its inline colors unreadable.
+        className="border-secondary min-h-0 w-full flex-1 rounded-lg border shadow-xs"
+        style={{ colorScheme: scheme }}
       />
     );
   }

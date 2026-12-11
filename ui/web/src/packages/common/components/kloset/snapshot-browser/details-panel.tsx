@@ -7,10 +7,11 @@ import {
   Typography,
 } from "@plakar-ui/ui/components";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
 import std_path from "path";
 import { useState } from "react";
 
-import { Number } from "@plakar-ui/common/api/enrich";
+import { ContentType, Number } from "@plakar-ui/common/api/enrich";
 import {
   GetSnapshotPathQueryOptions,
   RepositoryLocatePathnameQueryOptions,
@@ -116,11 +117,15 @@ function PanelContent({
   );
 
   const nbVersions = Number(query.data?.pages[0].response.total || 0);
+  // A mail reads first as a mail: the file data moves to its own tab, and the
+  // actions to the tab row. The tab ids stay those of the other files, so the
+  // tab picked stays picked from one file to the next.
+  const isMail = ContentType(vfsEntry.contentType).resolved === "email";
 
   const items = [
     {
       id: "preview",
-      title: "Preview",
+      title: isMail ? "Mail" : "Preview",
       content: (
         <EntryViewer
           variant="panel"
@@ -128,7 +133,7 @@ function PanelContent({
           source={source}
           entry={vfsEntry}
           onMount={onMount}
-          onExpand={onExpand}
+          onExpand={isMail ? undefined : onExpand}
         />
       ),
     },
@@ -149,9 +154,10 @@ function PanelContent({
     },
     {
       id: "details",
-      title: "Details",
+      title: isMail ? "File" : "Details",
       content: (
-        <div className="p-4">
+        <div className="flex flex-col gap-4 p-4">
+          {isMail && <FileSummary vfsEntry={vfsEntry} />}
           <Details snapshot={snapshot} preview={vfsEntry} />
         </div>
       ),
@@ -164,35 +170,63 @@ function PanelContent({
   const isFile = mode.isRegular();
   const isLink = mode.isSymlink();
 
+  const downloadButton = (
+    <IconButton
+      aria-label="Download file"
+      tooltip="Download file"
+      icon="download"
+      variant="tertiary"
+      size="sm"
+      href={getUrl?.({ download: true })}
+      isDisabled={!getUrl}
+      download
+    />
+  );
+
   return (
-    <div className="flex h-full flex-col gap-4">
-      <div className="flex items-center justify-between px-4">
-        <Typography as="h2" className="text-primary flex items-center gap-2">
-          {isFile && <FileIcon contentType={vfsEntry.contentType} />}
-          {isLink && <Icon type="md-link" size="xl" />}
-          {std_path.basename(vfsEntry.path)}
-        </Typography>
-        <IconButton
-          aria-label="Download file"
-          tooltip="Download file"
-          icon="download"
-          variant="tertiary"
-          size="sm"
-          href={getUrl?.({ download: true })}
-          isDisabled={!getUrl}
-          download
-        />
-      </div>
-      <div className="hidden md:block">
-        <FileSummary vfsEntry={vfsEntry} />
-      </div>
+    <div className={clsx("flex h-full flex-col", !isMail && "gap-4")}>
+      {!isMail && (
+        <>
+          <div className="flex items-center justify-between px-4">
+            <Typography
+              as="h2"
+              className="text-primary flex items-center gap-2"
+            >
+              {isFile && <FileIcon contentType={vfsEntry.contentType} />}
+              {isLink && <Icon type="md-link" size="xl" />}
+              {std_path.basename(vfsEntry.path)}
+            </Typography>
+            {downloadButton}
+          </div>
+          <div className="hidden md:block">
+            <FileSummary vfsEntry={vfsEntry} />
+          </div>
+        </>
+      )}
       <Tab
-        ariaLabel="Preview tabs"
+        ariaLabel={isMail ? "Mail tabs" : "Preview tabs"}
         variant="underlined"
         items={items}
         className="flex h-full min-h-0 flex-col"
         selected={selected}
         onSelectionChange={(id) => setSelected(String(id))}
+        action={
+          isMail && (
+            <div className="flex items-center gap-1 pr-2">
+              {onExpand && (
+                <IconButton
+                  aria-label="Open in viewer"
+                  tooltip="Open in viewer"
+                  icon="arrow-up-right"
+                  variant="tertiary"
+                  size="sm"
+                  onPress={onExpand}
+                />
+              )}
+              {downloadButton}
+            </div>
+          )
+        }
       />
     </div>
   );
