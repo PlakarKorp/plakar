@@ -8,11 +8,11 @@ require (
 	github.com/PlakarKorp/integration-sdk v1.1.6
 	github.com/PlakarKorp/integrations/fs v1.1.12
 	github.com/PlakarKorp/integrations/http v1.1.6-0.20261117103450-caa46c96685b
-	github.com/PlakarKorp/integrations/ptar v1.1.3-0.20261117104921-4ab1dbbeb267
+	github.com/PlakarKorp/integrations/ptar v1.1.3
 	github.com/PlakarKorp/integrations/stdio v1.1.2
 	github.com/PlakarKorp/integrations/tar v1.1.3
 	github.com/PlakarKorp/kloset v1.2.0-beta.2
-	github.com/PlakarKorp/pkg v1.1.12-0.20261117111854-19a20cca66c7
+	github.com/PlakarKorp/pkg v1.1.13
 	github.com/alecthomas/chroma v0.10.0
 	github.com/anacrolix/fuse v0.3.3-0.20260723023734-9e1272bc0085
 	github.com/anthropics/anthropic-sdk-go v1.84.0
