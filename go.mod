@@ -7,7 +7,7 @@ require (
 	github.com/PlakarKorp/go-signify v0.1.0
 	github.com/PlakarKorp/integration-sdk v1.1.6
 	github.com/PlakarKorp/integrations/fs v1.1.12
-	github.com/PlakarKorp/integrations/http v1.1.6-0.20261117103450-caa46c96685b
+	github.com/PlakarKorp/integrations/http v1.1.6
 	github.com/PlakarKorp/integrations/ptar v1.1.3-0.20261117104921-4ab1dbbeb267
 	github.com/PlakarKorp/integrations/stdio v1.1.2
 	github.com/PlakarKorp/integrations/tar v1.1.3
