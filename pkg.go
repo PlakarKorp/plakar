@@ -12,9 +12,9 @@ import (
 	"github.com/PlakarKorp/kloset/connectors/storage"
 	"github.com/PlakarKorp/kloset/kcontext"
 	"github.com/PlakarKorp/pkg"
+	"github.com/PlakarKorp/pkg/signify"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/plugins"
-	"github.com/PlakarKorp/plakar/signify"
 	"github.com/PlakarKorp/plakar/utils"
 )
 
@@ -45,12 +45,12 @@ func setupPkgManager(ctx *appcontext.AppContext, configDir, dataDir, cacheDir st
 	// this binary plus any the user added. A failure to read it is fatal
 	// rather than degraded: continuing with fewer keys than the user
 	// configured would silently install packages they never trusted.
-	trust, err := signify.LoadTrustStore(configDir)
+	userKeys, err := signify.LoadTrustDir(filepath.Join(configDir, "trust"))
 	if err != nil {
 		return fmt.Errorf("failed to load the package trust store: %w", err)
 	}
 
-	verifier := signify.NewVerifier(trust)
+	verifier := signify.NewVerifier(signify.NewTrustStore(append(signify.BuiltinKeys(), userKeys...)...))
 
 	token, _ := ctx.GetCookies().GetAuthToken()
 	manager, err := pkg.New(backend, &pkg.Options{
@@ -60,7 +60,9 @@ func setupPkgManager(ctx *appcontext.AppContext, configDir, dataDir, cacheDir st
 		BinaryNeedsAuth: true,
 		UserAgent:       "plakar/" + utils.VERSION,
 		RequestHook:     pkg.WithBearer(func() (string, error) { return token, nil }),
-		Verifier:        verifier,
+		Verifier: signify.AllowUnsigned(verifier, func(*pkg.Artifact) bool {
+			return ctx.PkgAllowUnsigned()
+		}),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to init the package manager: %w", err)

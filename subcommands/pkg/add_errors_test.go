@@ -13,7 +13,7 @@ import (
 
 	"github.com/PlakarKorp/kloset/logging"
 	ppkg "github.com/PlakarKorp/pkg"
-	"github.com/PlakarKorp/plakar/signify"
+	"github.com/PlakarKorp/pkg/signify"
 	"github.com/stretchr/testify/require"
 )
 
