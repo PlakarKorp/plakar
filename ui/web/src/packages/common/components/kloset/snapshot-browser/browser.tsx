@@ -105,7 +105,7 @@ type FilesBrowserProps = {
   // A view given here is kept in the folder opened; left out, the folder
   // opens in the default view.
   onPathChange: (path: string, view?: BrowseViewId) => void;
-  onSnapshotChange: (snapshotId: string) => void;
+  onSnapshotChange: (snapshotId: string, preview?: string) => void;
   preview: string;
   onPreviewChange: (value?: string) => void;
   breadcrumb: ReactNode;

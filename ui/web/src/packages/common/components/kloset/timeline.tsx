@@ -25,7 +25,7 @@ type TimelineProps = {
   source: number;
   vfsEntry: VFSEntryType;
   variant?: "default" | "compact";
-  onSnapshotChange: (snapshotId: string) => void;
+  onSnapshotChange: (snapshotId: string, preview?: string) => void;
 };
 
 /**
@@ -268,7 +268,7 @@ type GetTimelineEntry = (
   snapshot: SnapshotType,
   entry: RepositoryLocatePathname,
   vfsEntry: VFSEntryType,
-  onSnapshotChange: (snapshotId: string) => void,
+  onSnapshotChange: (snapshotId: string, preview?: string) => void,
   variant: "default" | "compact",
   onDiff: (entry: RepositoryLocatePathname) => void
 ) => {
@@ -297,7 +297,14 @@ const getTimelineEntry: GetTimelineEntry = function (
 
   const handlePress = !isCurrent
     ? () => {
-        onSnapshotChange(entry.snapshot.identifier.Value);
+        // A version can have another name, as an o365 mail renamed when its
+        // read or flag state changes: open it under the name it has there.
+        onSnapshotChange(
+          entry.snapshot.identifier.Value,
+          entry.vfs_entry.path !== vfsEntry.path
+            ? entry.vfs_entry.path
+            : undefined
+        );
       }
     : undefined;
 
