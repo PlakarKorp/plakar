@@ -704,7 +704,7 @@ func TestExecuteConflictingLockAborts(t *testing.T) {
 
 	status, err, _, _ := runMaintenance(t, ctx, repo, bufOut, bufErr)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "can't take exclusive lock")
+	require.Contains(t, err.Error(), "can't take repository lock")
 	require.Equal(t, 1, status)
 
 	// The stranger's lock must remain.
