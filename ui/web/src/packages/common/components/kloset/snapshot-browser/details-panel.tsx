@@ -33,7 +33,7 @@ type DetailsPanelProps = {
   snapshot: SnapshotType;
   source: number;
   path: string;
-  onSnapshotChange: (snapshotId: string) => void;
+  onSnapshotChange: (snapshotId: string, preview?: string) => void;
   onMount?: (mountId: string) => void;
   onExpand?: () => void;
 };
@@ -86,7 +86,7 @@ type PanelContentProps = {
   snapshot: SnapshotType;
   source: number;
   vfsEntry: VFSEntryType;
-  onSnapshotChange: (snapshotId: string) => void;
+  onSnapshotChange: (snapshotId: string, preview?: string) => void;
   onMount?: (mountId: string) => void;
   onExpand?: () => void;
 };

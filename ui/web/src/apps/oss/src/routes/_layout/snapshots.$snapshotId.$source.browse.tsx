@@ -152,12 +152,13 @@ function Component() {
   );
 
   const onSnapshotChange = useCallback(
-    (snapshotId: string) => {
+    (snapshotId: string, preview?: string) => {
       navigate({
         params: { snapshotId },
         search: (prev) => ({
           ...prev,
           page: 0,
+          ...(preview && { preview }),
         }),
       });
     },
