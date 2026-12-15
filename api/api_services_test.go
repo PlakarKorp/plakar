@@ -170,6 +170,11 @@ func TestServicesIntegrationCatalog(t *testing.T) {
 		require.True(t, it.Types.Source)
 	})
 
+	t.Run("unknown id is a 404", func(t *testing.T) {
+		w := get(t, mux, "/api/proxy/v1/integration/no-such-integration")
+		require.Equal(t, http.StatusNotFound, w.Code, "body=%s", w.Body.String())
+	})
+
 	t.Run("failed install keeps the cache", func(t *testing.T) {
 		// No DistURL is configured, so the install fails before touching
 		// the network; the response says so.
