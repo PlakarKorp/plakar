@@ -111,7 +111,7 @@ func TestCheckUpdateWarnsAboutSecurityAndReliability(t *testing.T) {
 
 	out := captureStderr(t, func() { checkUpdate(ctx) })
 	require.Contains(t, out, "WARNING: security and reliability concerns affect your current version")
-	require.Contains(t, out, "(+1 releases)")
+	require.Contains(t, out, "please upgrade to v1.1.0 (+1 releases)")
 }
 
 func TestCheckUpdateWarnsAboutReliabilityOnly(t *testing.T) {
