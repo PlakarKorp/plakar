@@ -18,6 +18,7 @@ package cat
 
 import (
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"fmt"
 	"io"
@@ -156,7 +157,12 @@ func (cmd *Cat) Execute(ctx *appcontext.AppContext, repo *repository.Repository)
 						break
 					}
 
-					errFormat := formatter.Format(ctx.Stdout, style, iterator)
+					// chroma's terminal formatter drops write errors.
+					var out bytes.Buffer
+					errFormat := formatter.Format(&out, style, iterator)
+					if errFormat == nil {
+						_, errFormat = ctx.Stdout.Write(out.Bytes())
+					}
 					if errFormat != nil {
 						ctx.GetLogger().Error("cat: %s: %s", pathname, errFormat)
 						errors++
