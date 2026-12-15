@@ -18,6 +18,7 @@ const INTEGRATION_ICONS: IconType[] = [
   "mssql",
   "mysql",
   "nfs",
+  "o365",
   "openshift",
   "openstack",
   "openwrt",

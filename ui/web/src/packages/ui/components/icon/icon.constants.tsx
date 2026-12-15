@@ -126,6 +126,7 @@ export const IconTypes = [
   "network-wired",
   "nfs",
   "not-equal",
+  "o365",
   "openshift",
   "openstack",
   "openwrt",
