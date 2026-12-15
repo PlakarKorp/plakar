@@ -66,8 +66,7 @@ func TestExecuteCmdDigestDefault(t *testing.T) {
 }
 
 func TestExecuteCmdDigestBadSnapshotPath(t *testing.T) {
-	// An unresolvable snapshot path is logged as an error and skipped; Execute
-	// still returns 0.
+	// The man page promises an exit status >0 when an error occurs.
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
 	repo, snap, ctx := generateSnapshot(t, bufOut, bufErr)
@@ -76,9 +75,23 @@ func TestExecuteCmdDigestBadSnapshotPath(t *testing.T) {
 	cmd := &Digest{}
 	require.NoError(t, cmd.Parse(ctx, []string{"deadbeefdeadbeef:/nope"}))
 	status, err := cmd.Execute(ctx, repo)
-	require.NoError(t, err)
-	require.Equal(t, 0, status)
-	require.Contains(t, bufErr.String(), "digest:")
+	require.Error(t, err)
+	require.Equal(t, 1, status)
+	require.Contains(t, bufErr.String(), "digest: deadbeefdeadbeef:/nope")
+}
+
+func TestExecuteCmdDigestMissingPath(t *testing.T) {
+	bufErr := bytes.NewBuffer(nil)
+	repo, snap, ctx := generateSnapshot(t, bytes.NewBuffer(nil), bufErr)
+	defer snap.Close()
+	id := snap.Header.GetIndexID()
+
+	cmd := &Digest{}
+	require.NoError(t, cmd.Parse(ctx, []string{hex.EncodeToString(id[:]) + ":/no/such/file"}))
+	status, err := cmd.Execute(ctx, repo)
+	require.Error(t, err)
+	require.Equal(t, 1, status)
+	require.Contains(t, bufErr.String(), "/no/such/file")
 }
 
 func TestExecuteCmdDigestSingleFile(t *testing.T) {
@@ -112,11 +125,9 @@ func TestExecuteCmdDigestCancelledContext(t *testing.T) {
 	require.NoError(t, cmd.Parse(ctx, []string{id}))
 
 	ctx.GetInner().Cancel(nil)
-	// displayDigests bails on ctx.Err(); Execute swallows it and still returns 0,
-	// but produces no digest output.
 	status, err := cmd.Execute(ctx, repo)
-	require.NoError(t, err)
-	require.Equal(t, 0, status)
+	require.Error(t, err)
+	require.Equal(t, 1, status)
 	require.Empty(t, strings.TrimSpace(bufOut.String()))
 }
 
