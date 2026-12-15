@@ -80,6 +80,19 @@ func TestPingReportsBackendFailure(t *testing.T) {
 	}
 }
 
+// TestPingWritesToContextStdout checks that a successful ping reports on
+// ctx.Stdout.
+func TestPingWritesToContextStdout(t *testing.T) {
+	for _, kind := range []string{"store", "source", "destination"} {
+		t.Run(kind, func(t *testing.T) {
+			ctx, bufOut, _ := newCtx(t)
+			require.NoError(t, dispatchSubcommand(ctx, kind, "add", []string{"x", fsLoc(t)}))
+			require.NoError(t, dispatchSubcommand(ctx, kind, "ping", []string{"x"}))
+			require.Contains(t, bufOut.String(), "configuration OK")
+		})
+	}
+}
+
 func TestImportMissingConfigFile(t *testing.T) {
 	ctx, _, _ := newCtx(t)
 
