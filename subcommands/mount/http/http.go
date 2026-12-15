@@ -155,7 +155,7 @@ func NewDynamicSnapshotHandler(list ListFn, open OpenFn) http.Handler {
 
 		snapFS, err := open(r.Context(), snap)
 		if err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
+			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, snapshot.ErrNotFound) {
 				http.NotFound(w, r)
 				return
 			}
