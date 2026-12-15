@@ -82,13 +82,16 @@ func SingleDash(flags *pflag.FlagSet, args []string) ([]string, error) {
 			f := flags.Lookup(name)
 			if f == nil {
 				// A real shorthand is pflag's to resolve.
-				if len(name) == 1 && flags.ShorthandLookup(name) != nil {
-					out = append(out, arg)
-					continue
+				if len(name) == 1 {
+					f = flags.ShorthandLookup(name)
 				}
-				return nil, fmt.Errorf("flag provided but not defined: -%s", name)
+				if f == nil {
+					return nil, fmt.Errorf("flag provided but not defined: -%s", name)
+				}
+				out = append(out, arg)
+			} else {
+				out = append(out, "-"+arg)
 			}
-			out = append(out, "-"+arg)
 
 			// "-name value" takes the next argument with it.
 			if !explicit && f.Value.Type() != "bool" && i+1 < len(args) {
