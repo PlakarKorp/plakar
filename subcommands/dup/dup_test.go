@@ -71,5 +71,5 @@ func TestDupExecuteBadSnapshot(t *testing.T) {
 	status, err := cmd.Execute(ctx, repo)
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
-	require.Contains(t, bufErr.String(), "digest:")
+	require.Contains(t, bufErr.String(), "dup: deadbeefdeadbeef")
 }
