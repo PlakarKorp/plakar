@@ -77,6 +77,8 @@ func RunCommand(ctx *appcontext.AppContext, cmd subcommands.Subcommand, repo *re
 		}
 	} else if err != nil {
 		report.TaskFailed(0, "error: %s", err)
+	} else {
+		report.TaskFailed(0, "exit status %d", status)
 	}
 
 	reporter.StopAndWait()
