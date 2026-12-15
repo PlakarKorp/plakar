@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/PlakarKorp/plakar/config"
 	ptesting "github.com/PlakarKorp/plakar/testing"
 	"github.com/stretchr/testify/require"
 )
@@ -60,6 +61,21 @@ func TestPtarParseRefusesPlaintextPeerWithoutConsent(t *testing.T) {
 	cmd := &Ptar{}
 	err := cmd.Parse(ctx, []string{"-plaintext", "-o", filepath.Join(tmp, "a.ptar"), "-k", srcRepo.Root()})
 	require.ErrorContains(t, err, "plaintext")
+}
+
+func TestPtarExecuteAtSourceWithoutLocation(t *testing.T) {
+	repo, ctx := ptesting.GenerateRepositoryWithoutConfig(t, nil, nil, nil)
+	tmp := t.TempDir()
+	out := filepath.Join(tmp, "a.ptar")
+
+	ctx.Config = config.NewConfig()
+	ctx.Config.Sources["noloc"] = map[string]string{"foo": "bar"}
+
+	cmd := &Ptar{}
+	require.NoError(t, cmd.Parse(ctx, []string{"-plaintext", "-o", out, "@noloc"}))
+	status, err := cmd.Execute(ctx, repo)
+	require.Equal(t, 1, status)
+	require.ErrorContains(t, err, "could not resolve importer location")
 }
 
 func TestPtarExecuteBadImporterScheme(t *testing.T) {
