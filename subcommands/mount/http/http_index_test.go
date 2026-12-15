@@ -177,3 +177,11 @@ func TestExecuteHTTPServesFileFromSnapshot(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	require.Equal(t, "served-from-snapshot", body)
 }
+
+func TestExecuteHTTPUnknownSnapshot(t *testing.T) {
+	repo, ctx := ptesting.GenerateRepository(t, nil, nil, nil)
+	base := startHTTP(t, ctx, repo)
+
+	status, _ := get(t, base+"/"+strings.Repeat("ab", 32)+"/")
+	require.Equal(t, http.StatusNotFound, status)
+}
