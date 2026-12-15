@@ -77,7 +77,7 @@ func TestExecuteCmdDigestBadSnapshotPath(t *testing.T) {
 	status, err := cmd.Execute(ctx, repo)
 	require.Error(t, err)
 	require.Equal(t, 1, status)
-	require.Contains(t, bufErr.String(), "digest:")
+	require.Contains(t, bufErr.String(), "digest: deadbeefdeadbeef:/nope")
 }
 
 func TestExecuteCmdDigestMissingPath(t *testing.T) {

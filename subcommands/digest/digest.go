@@ -79,7 +79,7 @@ func (cmd *Digest) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 	for _, snapshotPath := range cmd.Targets {
 		snap, pathname, err := locate.OpenSnapshotByPath(repo, snapshotPath)
 		if err != nil {
-			ctx.GetLogger().Error("digest: %s: %s", pathname, err)
+			ctx.GetLogger().Error("digest: %s: %s", snapshotPath, err)
 			errors++
 			continue
 		}
