@@ -79,12 +79,17 @@ func TestHasHelpOptShorthandValue(t *testing.T) {
 	require.True(t, HasHelpOpt(flags, []string{"-n", "x", "-h"}))
 }
 
-// SingleDash leaves a genuine shorthand for pflag to resolve.
+// SingleDash leaves a genuine shorthand and its value for pflag to resolve.
 func TestSingleDashShorthand(t *testing.T) {
 	flags := newOptCmd().CobraCommand().Flags()
-	out, err := SingleDash(flags, []string{"-n=snap", "-verbose", "pos"})
-	require.NoError(t, err)
-	require.Equal(t, []string{"-n=snap", "--verbose", "pos"}, out)
+	for _, tc := range []struct{ in, want []string }{
+		{[]string{"-n=snap", "-verbose", "pos"}, []string{"-n=snap", "--verbose", "pos"}},
+		{[]string{"-n", "snap", "-go", "v", "pos"}, []string{"-n", "snap", "--go", "v", "pos"}},
+	} {
+		out, err := SingleDash(flags, tc.in)
+		require.NoError(t, err)
+		require.Equal(t, tc.want, out, "%v", tc.in)
+	}
 }
 
 func TestGoValueType(t *testing.T) {
