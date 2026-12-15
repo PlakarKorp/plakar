@@ -103,6 +103,18 @@ func TestCatStdoutWriteError(t *testing.T) {
 	require.Contains(t, bufErr.String(), "cat: /d/plain.txt: "+errWrite.Error())
 }
 
+func TestCatHighlightStdoutWriteError(t *testing.T) {
+	repo, ctx, _, bufErr, id := catRepo(t)
+	ctx.Stdout = failingWriter{}
+
+	cmd := &Cat{}
+	require.NoError(t, cmd.Parse(ctx, []string{"--highlight", id + ":/d/hello.go"}))
+	status, err := cmd.Execute(ctx, repo)
+	require.EqualError(t, err, "errors occurred")
+	require.Equal(t, 1, status)
+	require.Contains(t, bufErr.String(), "cat: /d/hello.go: "+errWrite.Error())
+}
+
 func TestCatHighlightGoSource(t *testing.T) {
 	// --highlight emits terminal escape sequences around the source tokens
 	// while preserving the text itself.
