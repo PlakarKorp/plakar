@@ -145,7 +145,6 @@ func TestRunPlakarRefusesOtherCommands(t *testing.T) {
 	for _, args := range [][]string{
 		{"mcp"},
 		{"diag", "chunkmap", f.snapID},
-		{"diag", "dirpack", f.snapID},
 	} {
 		_, err := cmd.runPlakar(context.Background(), f.ctx, f.repo, f.root, args)
 		require.Error(t, err, "%v", args)
@@ -183,6 +182,10 @@ func TestRunPlakarDiag(t *testing.T) {
 	out = f.run(t, cmd, "diag", "vfs", f.snapID+":/subdir/dummy.txt")
 	require.Equal(t, 0, out.ExitCode, out.Stderr)
 	require.Contains(t, out.Stdout, "dummy.txt")
+
+	out = f.run(t, cmd, "diag", "dirpack", f.snapID)
+	require.Equal(t, 0, out.ExitCode, out.Stderr)
+	require.Contains(t, out.Stdout, "=====")
 }
 
 func TestRunPlakarInfo(t *testing.T) {

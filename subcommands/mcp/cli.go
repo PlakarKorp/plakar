@@ -64,8 +64,7 @@ type readCommand struct {
 // readCommands is everything the plakar tool runs. A registered command absent
 // from here is refused by name before its arguments are even parsed, so the
 // write commands cannot be reached however they are spelled. Also left out:
-// "diag chunkmap", which writes a file, and "diag dirpack", which prints to
-// the process stdout, where stdio carries the protocol.
+// "diag chunkmap", which writes a file.
 var readCommands = []readCommand{
 	{"ls", "list the snapshots, or the entries of a directory in a snapshot: ls, ls -tags, ls -recursive SNAPSHOT:/path"},
 	{"cat", "print the contents of files in a snapshot: cat SNAPSHOT:/path"},
@@ -76,6 +75,7 @@ var readCommands = []readCommand{
 	{"check", "verify the integrity of snapshots, -fast skips re-hashing the data: check -fast SNAPSHOT"},
 	{"diag", "describe the repository internals: diag"},
 	{"diag snapshot", "dump the header of a snapshot: diag snapshot SNAPSHOT"},
+	{"diag dirpack", "dump the dirpack index of a snapshot: diag dirpack SNAPSHOT[:PATH]"},
 	{"diag locks", "list the locks held on the repository: diag locks"},
 	{"diag vfs", "dump the metadata of an entry, ownership, mode, content type and xattrs included: diag vfs SNAPSHOT:/path"},
 	{"diag xattr", "dump the extended attributes of an entry: diag xattr SNAPSHOT:/path"},
