@@ -113,7 +113,7 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 	}
 
 	for _, entry := range feed[0].Entry {
-		if !semver.IsValid(entry.Title) {
+		if !semver.IsValid(entry.Title) || semver.Prerelease(entry.Title) != "" {
 			continue
 		}
 		if semver.Compare(VERSION, entry.Title) >= 0 {
