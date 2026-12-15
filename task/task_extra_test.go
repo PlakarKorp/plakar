@@ -87,6 +87,16 @@ func TestRunCommandWithoutRepository(t *testing.T) {
 	require.Equal(t, 0, status)
 }
 
+func TestRunCommandNonZeroStatusWithoutError(t *testing.T) {
+	ctx, repo := newRepoWithSnapshot(t)
+	cmd := &fakeCmd{status: 2}
+
+	status, err := runWithTimeout(t, ctx, cmd, repo)
+	require.True(t, cmd.ran)
+	require.NoError(t, err)
+	require.Equal(t, 2, status, "the command's own exit status must be returned")
+}
+
 func TestRunCommandSyncUnknownPeerFails(t *testing.T) {
 	ctx, repo := newRepoWithSnapshot(t)
 	if ctx.Config == nil {
