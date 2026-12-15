@@ -79,5 +79,8 @@ func (cmd *Dup) Execute(ctx *appcontext.AppContext, repo *repository.Repository)
 		snap.Close()
 	}
 
+	if errors != 0 {
+		return 1, fmt.Errorf("errors occurred")
+	}
 	return 0, nil
 }
