@@ -150,6 +150,21 @@ func TestCheckUpdateMalformedFeed(t *testing.T) {
 	require.Error(t, err)
 }
 
+// A security fix in any release newer than the running one means the
+// running version is affected, regardless of the order of the feed.
+func TestCheckUpdateSecurityFixInNonLatestRelease(t *testing.T) {
+	withVersion(t, "v1.0.0")
+	withFeed(t, atomFeed(
+		feedEntry{"v1.3.0", "features"},
+		feedEntry{"v1.2.0", "SECURITY fix"},
+	))
+
+	rus, err := CheckUpdate(t.TempDir())
+	require.NoError(t, err)
+	require.Equal(t, 2, rus.FoundCount)
+	require.True(t, rus.SecurityFix)
+}
+
 func TestCheckPlaintext(t *testing.T) {
 	os.Unsetenv("PLAKAR_INSECURE_PLAINTEXT")
 	require.NoError(t, CheckPlaintext("fs:///repo", true), "encrypted repositories are always fine")

@@ -127,11 +127,11 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 			latestEntry = entry
 		}
 
-		if latestEntry.Content == nil {
+		if entry.Content == nil {
 			continue
 		}
 
-		body := latestEntry.Content.Body
+		body := entry.Content.Body
 		if strings.Contains(body, "SECURITY") {
 			update.SecurityFix = true
 		}
