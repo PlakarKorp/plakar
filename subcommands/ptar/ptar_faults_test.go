@@ -43,6 +43,25 @@ func init() {
 	})
 }
 
+// A -k kloset whose snapshots cannot be read makes ptar fail instead of
+// producing an archive that silently misses them.
+func TestPtarExecuteSyncSnapshotUnreadable(t *testing.T) {
+	srcRepo, _ := ptesting.GenerateRepository(t, nil, nil, nil)
+	srcSnap := ptesting.GenerateSnapshot(t, srcRepo, []ptesting.MockFile{
+		ptesting.NewMockFile("file.txt", 0644, "hello"),
+	})
+	srcSnap.Close()
+
+	dstRepo, ctx := ptesting.GenerateRepositoryWithoutConfig(t, nil, nil, nil)
+	out := filepath.Join(t.TempDir(), "a.ptar")
+
+	cmd := &Ptar{}
+	require.NoError(t, cmd.Parse(ctx, []string{"-plaintext", "-o", out, "-k", "ptarbadpack://" + srcRepo.Root()}))
+	status, err := cmd.Execute(ctx, dstRepo)
+	require.Equal(t, 1, status)
+	require.ErrorIs(t, err, errPackfileRead)
+}
+
 // An archive path in a directory that does not exist cannot be created.
 func TestPtarExecuteOutputDirMissing(t *testing.T) {
 	repo, ctx := ptesting.GenerateRepositoryWithoutConfig(t, nil, nil, nil)
