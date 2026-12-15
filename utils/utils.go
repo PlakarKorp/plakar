@@ -112,7 +112,6 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 		return
 	}
 
-	var latestEntry *atom.Entry
 	for _, entry := range feed[0].Entry {
 		if !semver.IsValid(entry.Title) {
 			continue
@@ -123,8 +122,8 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 
 		update.FoundCount++
 
-		if latestEntry == nil || semver.Compare(latestEntry.Title, entry.Title) < 0 {
-			latestEntry = entry
+		if update.Latest == "" || semver.Compare(update.Latest, entry.Title) < 0 {
+			update.Latest = entry.Title
 		}
 
 		if entry.Content == nil {

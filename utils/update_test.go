@@ -165,6 +165,22 @@ func TestCheckUpdateSecurityFixInNonLatestRelease(t *testing.T) {
 	require.True(t, rus.SecurityFix)
 }
 
+// main.checkUpdate prints "please upgrade to <Latest>", so Latest must name
+// the newest release found.
+func TestCheckUpdateReportsLatest(t *testing.T) {
+	withVersion(t, "v1.0.0")
+	withFeed(t, atomFeed(
+		feedEntry{"v1.1.0", ""},
+		feedEntry{"v1.3.0", ""},
+		feedEntry{"v1.2.0", ""},
+	))
+
+	rus, err := CheckUpdate(t.TempDir())
+	require.NoError(t, err)
+	require.Equal(t, 3, rus.FoundCount)
+	require.Equal(t, "v1.3.0", rus.Latest)
+}
+
 func TestCheckPlaintext(t *testing.T) {
 	os.Unsetenv("PLAKAR_INSECURE_PLAINTEXT")
 	require.NoError(t, CheckPlaintext("fs:///repo", true), "encrypted repositories are always fine")
