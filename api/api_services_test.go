@@ -392,4 +392,11 @@ func TestServicesAlerting(t *testing.T) {
 		require.Equal(t, http.StatusInternalServerError, w.Code, "body=%s", w.Body.String())
 	})
 
+	t.Run("set with a malformed body is a 400", func(t *testing.T) {
+		up := &alertingUpstream{}
+		setup(t, up)
+		w := putConfig(t, `{not-json`)
+		require.Empty(t, up.requests, "nothing reaches the service")
+		require.Equal(t, http.StatusBadRequest, w.Code, "body=%s", w.Body.String())
+	})
 }

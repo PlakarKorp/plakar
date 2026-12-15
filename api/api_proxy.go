@@ -139,7 +139,7 @@ func (ui *uiserver) servicesSetAlertingServiceConfiguration(w http.ResponseWrite
 
 	var alertConfig AlertServiceConfiguration
 	if err := json.NewDecoder(r.Body).Decode(&alertConfig); err != nil {
-		return err
+		return badRequestBody(err)
 	}
 
 	sc := services.NewServiceConnector(ui.ctx, authToken)
