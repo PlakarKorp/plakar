@@ -84,7 +84,7 @@ func (cmd *DiagDirPack) Execute(ctx *appcontext.AppContext, repo *repository.Rep
 	}
 
 	for it.Next() {
-		fmt.Println("===============================================")
+		fmt.Fprintln(ctx.Stdout, "===============================================")
 		path, dirpackmac := it.Current()
 		if !strings.HasPrefix(path, pathname) {
 			break

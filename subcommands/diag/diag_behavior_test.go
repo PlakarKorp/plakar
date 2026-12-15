@@ -371,3 +371,15 @@ func TestDiagSnapshotWithoutTags(t *testing.T) {
 }
 
 // --- diag dirpack ----------------------------------------------------------
+
+func TestDiagDirPackWritesToContextStdout(t *testing.T) {
+	repo, snap, ctx, bufOut := covGenSnapshot(t)
+	id := snap.Header.GetIndexID()
+	snap.Close()
+
+	bufOut.Reset()
+	status, err := runDiag(t, ctx, repo, []string{"diag", "dirpack", hex.EncodeToString(id[:])})
+	require.NoError(t, err)
+	require.Equal(t, 0, status)
+	require.Contains(t, bufOut.String(), "=====")
+}
