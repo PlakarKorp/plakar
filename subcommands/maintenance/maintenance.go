@@ -17,7 +17,6 @@
 package maintenance
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"strconv"
@@ -337,6 +336,8 @@ func (cmd *Maintenance) Execute(ctx *appcontext.AppContext, repo *repository.Rep
 
 	cmd.repository = repo
 
+	lockless, _ := strconv.ParseBool(os.Getenv("PLAKAR_LOCKLESS"))
+
 	// This need to be configurable per repo, but we don't have a mechanism yet (comes in a PR soon!)
 	duration, err := time.ParseDuration(os.Getenv("PLAKAR_GRACEPERIOD"))
 	if err != nil {
@@ -344,13 +345,22 @@ func (cmd *Maintenance) Execute(ctx *appcontext.AppContext, repo *repository.Rep
 	}
 
 	cmd.cutoff = time.Now().Add(-duration)
+	repo.NoStateToLocalDisk = true
 
 	cmd.maintenanceID = objects.RandomMAC()
-	done, err := cmd.Lock()
-	if err != nil {
-		return 1, err
+
+	if !lockless {
+		lock, err := repo.LockExclusive(cmd.maintenanceID)
+		if err != nil {
+			return 1, err
+		}
+
+		defer func() {
+			if err := lock.Unlock(); err != nil {
+				fmt.Fprintf(ctx.Stderr, "failed to release lock %x (%s), you might need to remove it manually\n", cmd.maintenanceID, err)
+			}
+		}()
 	}
-	defer cmd.Unlock(done)
 
 	if _, err := cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, ctx.StoreConfig, false); err != nil {
 		fmt.Fprintf(ctx.Stderr, "maintenance: Failed to rebuild state from store %s\n", err)
@@ -379,100 +389,4 @@ func (cmd *Maintenance) Execute(ctx *appcontext.AppContext, repo *repository.Rep
 	}
 
 	return 0, nil
-}
-
-func (cmd *Maintenance) Lock() (chan bool, error) {
-	lockless, _ := strconv.ParseBool(os.Getenv("PLAKAR_LOCKLESS"))
-	lockDone := make(chan bool)
-	if lockless {
-		return lockDone, nil
-	}
-
-	cmd.repository.NoStateToLocalDisk = true
-	lock := repository.NewExclusiveLock(cmd.repository.AppContext().Hostname)
-
-	buffer := &bytes.Buffer{}
-	err := lock.SerializeToStream(buffer)
-	if err != nil {
-		return nil, err
-	}
-
-	_, err = cmd.repository.PutLock(cmd.repository.AppContext(), cmd.maintenanceID, buffer)
-	if err != nil {
-		return nil, err
-	}
-
-	// We installed the lock, now let's see if there is a conflicting exclusive lock or not.
-	locksID, err := cmd.repository.GetLocks(cmd.repository.AppContext())
-	if err != nil {
-		// We still need to delete it, and we need to do so manually.
-		cmd.repository.DeleteLock(cmd.repository.AppContext(), cmd.maintenanceID)
-		return nil, err
-	}
-
-	for _, lockID := range locksID {
-		if lockID == cmd.maintenanceID {
-			continue
-		}
-
-		rd, err := cmd.repository.GetLock(cmd.repository.AppContext(), lockID)
-		if err != nil {
-			cmd.repository.DeleteLock(cmd.repository.AppContext(), cmd.maintenanceID)
-			return nil, err
-		}
-
-		lock, err := repository.NewLockFromStream(rd)
-		rd.Close()
-		if err != nil {
-			cmd.repository.DeleteLock(cmd.repository.AppContext(), cmd.maintenanceID)
-			return nil, err
-		}
-
-		/* Kick out stale locks */
-		if lock.IsStale() {
-			err := cmd.repository.DeleteLock(cmd.repository.AppContext(), lockID)
-			if err != nil {
-				cmd.repository.DeleteLock(cmd.repository.AppContext(), cmd.maintenanceID)
-				return nil, err
-			}
-
-			continue
-		}
-
-		// There is a lock in place, we need to abort.
-		err = cmd.repository.DeleteLock(cmd.repository.AppContext(), cmd.maintenanceID)
-		if err != nil {
-			return nil, err
-		}
-
-		return nil, fmt.Errorf("can't take exclusive lock, repository is already locked")
-	}
-
-	// The following bit is a "ping" mechanism, Lock() is a bit badly named at this point,
-	// we are just refreshing the existing lock so that the watchdog doesn't removes us.
-	go func() {
-		for {
-			select {
-			case <-lockDone:
-				cmd.repository.DeleteLock(cmd.repository.AppContext(), cmd.maintenanceID)
-				return
-			case <-time.After(repository.LOCK_REFRESH_RATE):
-				lock := repository.NewExclusiveLock(cmd.repository.AppContext().Hostname)
-
-				buffer := &bytes.Buffer{}
-
-				// We ignore errors here on purpose, it's tough to handle them
-				// correctly, and if they happen we will be ripped by the
-				// watchdog anyway.
-				lock.SerializeToStream(buffer)
-				cmd.repository.PutLock(cmd.repository.AppContext(), cmd.maintenanceID, buffer)
-			}
-		}
-	}()
-
-	return lockDone, nil
-}
-
-func (cmd *Maintenance) Unlock(ping chan bool) {
-	close(ping)
 }
