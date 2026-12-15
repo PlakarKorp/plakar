@@ -181,6 +181,18 @@ func TestCheckUpdateReportsLatest(t *testing.T) {
 	require.Equal(t, "v1.3.0", rus.Latest)
 }
 
+func TestCheckUpdateIgnoresPrereleases(t *testing.T) {
+	withVersion(t, "v1.1.7")
+	withFeed(t, atomFeed(
+		feedEntry{"v1.2.0-beta.1", "SECURITY"},
+		feedEntry{"v1.1.8", "RELIABILITY"},
+	))
+
+	rus, err := CheckUpdate(t.TempDir())
+	require.NoError(t, err)
+	require.Equal(t, ReleaseUpdateSummary{FoundCount: 1, Latest: "v1.1.8", ReliabilityFix: true}, rus)
+}
+
 func TestCheckPlaintext(t *testing.T) {
 	os.Unsetenv("PLAKAR_INSECURE_PLAINTEXT")
 	require.NoError(t, CheckPlaintext("fs:///repo", true), "encrypted repositories are always fine")
