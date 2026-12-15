@@ -103,6 +103,7 @@ func startServer(t *testing.T) (*Cached, *appcontext.AppContext, *lockedBuffer) 
 	t.Helper()
 
 	ctx := newCachedCtx(t)
+	ctx.ConfigDir = t.TempDir()
 	logs := &lockedBuffer{}
 	ctx.GetLogger().SetOutput(logs)
 	ctx.GetLogger().EnableInfo()
@@ -467,4 +468,20 @@ func TestListenAndServeCancelled(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("ListenAndServe did not return after cancellation")
 	}
+}
+
+// Concurrent clients must not race on the shared AppContext; only -race catches it.
+func TestServerConcurrentClients(t *testing.T) {
+	cmd, _, _ := startServer(t)
+
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			conn, _, _ := dialAndHandshake(t, cmd.socketPath)
+			conn.Close()
+		}()
+	}
+	wg.Wait()
 }
