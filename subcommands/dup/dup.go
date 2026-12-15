@@ -61,16 +61,16 @@ func (cmd *Dup) Parse(ctx *appcontext.AppContext, args []string) error {
 func (cmd *Dup) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
 	errors := 0
 	for _, snapshotPath := range cmd.SnapshotIDS {
-		snap, pathname, err := locate.OpenSnapshotByPath(repo, snapshotPath)
+		snap, _, err := locate.OpenSnapshotByPath(repo, snapshotPath)
 		if err != nil {
-			ctx.GetLogger().Error("digest: %s: %s", pathname, err)
+			ctx.GetLogger().Error("dup: %s: %s", snapshotPath, err)
 			errors++
 			continue
 		}
 
 		newSnap, err := snap.Dup(&snapshot.BuilderOptions{})
 		if err != nil {
-			ctx.GetLogger().Error("dup: %s: %s", pathname, err)
+			ctx.GetLogger().Error("dup: %s: %s", snapshotPath, err)
 			errors++
 			continue
 		}
@@ -79,5 +79,8 @@ func (cmd *Dup) Execute(ctx *appcontext.AppContext, repo *repository.Repository)
 		snap.Close()
 	}
 
+	if errors != 0 {
+		return 1, fmt.Errorf("errors occurred")
+	}
 	return 0, nil
 }

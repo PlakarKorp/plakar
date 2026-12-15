@@ -67,9 +67,8 @@ func TestDupExecuteBadSnapshot(t *testing.T) {
 
 	cmd := &Dup{}
 	require.NoError(t, cmd.Parse(ctx, []string{"deadbeefdeadbeef"}))
-	// An unresolvable snapshot is logged and counted, but Execute still returns 0.
 	status, err := cmd.Execute(ctx, repo)
-	require.NoError(t, err)
-	require.Equal(t, 0, status)
-	require.Contains(t, bufErr.String(), "digest:")
+	require.Error(t, err)
+	require.Equal(t, 1, status)
+	require.Contains(t, bufErr.String(), "dup: deadbeefdeadbeef")
 }
