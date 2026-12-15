@@ -154,3 +154,33 @@ func TestGetEmitterServiceStatusErrorFallsBackToNull(t *testing.T) {
 	require.True(t, ok, "a failing alerting status check must not enable reporting, got %T", em)
 	require.NotZero(t, hits.Load(), "the alerting status must have been queried")
 }
+
+func TestReportsPostedToReportingEndpointUnderAPIOverride(t *testing.T) {
+	var reportPaths []string
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/account/services/alerting" {
+			_, _ = w.Write([]byte(`{"enabled":true}`))
+			return
+		}
+		if r.Method == http.MethodPost {
+			mu.Lock()
+			reportPaths = append(reportPaths, r.URL.Path)
+			mu.Unlock()
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("PLAKAR_API_URL", srv.URL)
+
+	ctx := newCtx(t)
+	require.NoError(t, ctx.GetCookies().PutAuthToken("tok"))
+	r := NewReporter(ctx)
+	rp := r.NewReport()
+	rp.TaskStart("backup", "nightly")
+	rp.TaskDone()
+	r.StopAndWait()
+
+	mu.Lock()
+	defer mu.Unlock()
+	require.Equal(t, []string{"/v1/reporting/reports"}, reportPaths)
+}
