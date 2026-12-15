@@ -335,7 +335,11 @@ func (ui *uiserver) servicesGetIntegrationId(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	return fmt.Errorf("not found")
+	return &ApiError{
+		HttpCode: http.StatusNotFound,
+		ErrCode:  "not-found",
+		Message:  "integration not found",
+	}
 }
 
 func (ui *uiserver) servicesGetIntegrationPath(w http.ResponseWriter, r *http.Request) error {
