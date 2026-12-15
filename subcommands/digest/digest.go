@@ -120,7 +120,10 @@ func (cmd *Digest) displayDigests(ctx *appcontext.AppContext, fs *vfs.Filesystem
 		if err != nil {
 			return err
 		}
-		for child := range iter {
+		for child, err := range iter {
+			if err != nil {
+				return err
+			}
 			if err := cmd.displayDigests(ctx, fs, repo, snap, path.Join(pathname, child.Stat().Name())); err != nil {
 				return err
 			}
