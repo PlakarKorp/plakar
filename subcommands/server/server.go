@@ -106,7 +106,7 @@ func (cmd *Server) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 		err = server.ListenAndServe()
 	}
 
-	if err != nil {
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return 1, err
 	}
 	return 0, nil
