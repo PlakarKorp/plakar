@@ -86,14 +86,22 @@ func (cmd *Digest) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 
 		fs, err := snap.Filesystem()
 		if err != nil {
+			ctx.GetLogger().Error("digest: %s: %s", pathname, err)
+			errors++
 			snap.Close()
 			continue
 		}
 
-		cmd.displayDigests(ctx, fs, repo, snap, pathname)
+		if err = cmd.displayDigests(ctx, fs, repo, snap, pathname); err != nil {
+			ctx.GetLogger().Error("digest: %s: %s", pathname, err)
+			errors++
+		}
 		snap.Close()
 	}
 
+	if errors != 0 {
+		return 1, fmt.Errorf("errors occurred")
+	}
 	return 0, nil
 }
 
