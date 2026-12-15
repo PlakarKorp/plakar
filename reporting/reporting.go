@@ -14,7 +14,7 @@ import (
 	"github.com/PlakarKorp/plakar/services"
 )
 
-const PLAKAR_API_URL = "https://api.plakar.io/v1/reporting/reports"
+const PLAKAR_API_URL = "https://api.plakar.io"
 
 type Emitter interface {
 	Emit(ctx context.Context, report *Report) error
@@ -121,7 +121,7 @@ func (reporter *Reporter) getEmitter() Emitter {
 	}
 
 	reporter.emitter = &HttpEmitter{
-		url:   url,
+		url:   url + "/v1/reporting/reports",
 		token: token,
 	}
 	return reporter.emitter
