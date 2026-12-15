@@ -89,7 +89,7 @@ func TestExecuteCmdCatErrorAmbiguous(t *testing.T) {
 	require.Equal(t, 1, status)
 
 	outputErr := bufErr.String()
-	require.Contains(t, outputErr, "snapshot ID is ambiguous:  (matches 2 snapshots)")
+	require.Contains(t, outputErr, "missing snapshot ID (repository has 2 snapshots)")
 }
 
 func TestExecuteCmdCatErrorNotRegularFile(t *testing.T) {
