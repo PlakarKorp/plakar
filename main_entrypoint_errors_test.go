@@ -111,8 +111,8 @@ func TestEntryPointFailingPassphraseCmd(t *testing.T) {
 			"    passphrase_cmd: exit 3\n"
 		require.NoError(t, os.WriteFile(filepath.Join(configDir, "stores.yml"), []byte(content), 0600))
 	}, "at", "@broken", "info")
-	require.Equal(t, 1, status)
-	require.Contains(t, stderr, "exit status 3")
+	require.Equal(t, exitcodes.AuthFailure, status)
+	require.Contains(t, stderr, "passphrase_cmd: exit status 3")
 }
 
 // ---------- entryPoint: repository failures ----------
