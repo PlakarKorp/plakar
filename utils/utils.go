@@ -79,8 +79,8 @@ func shouldCheckUpdate(cachedir string) bool {
 		return false
 	}
 
-	file, err := os.Create(cookie)
-	if err != nil {
+	file, _ := os.Create(cookie)
+	if file != nil {
 		file.Close()
 	}
 
