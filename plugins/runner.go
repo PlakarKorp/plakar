@@ -25,8 +25,8 @@ type NativeRunner struct {
 	Stderr io.Writer
 }
 
-func (r *NativeRunner) Run(ctx context.Context) (net.Conn, error) {
-	cmd := exec.CommandContext(ctx, r.Path, r.Args...)
+func (r *NativeRunner) Run(_ context.Context) (net.Conn, error) {
+	cmd := exec.Command(r.Path, r.Args...)
 	cmd.SysProcAttr = detachedProcAttr()
 	// When Stderr is not a file, Wait also waits for the stderr copy, which
 	// never ends if the plugin left a child holding the pipe.
