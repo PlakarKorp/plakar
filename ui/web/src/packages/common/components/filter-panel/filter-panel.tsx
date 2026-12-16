@@ -8,21 +8,11 @@ import {
   Typography,
 } from "@plakar-ui/ui/components";
 import clsx from "clsx";
-import { ReactNode, useEffect, useRef } from "react";
+import { ReactNode, useRef } from "react";
 import { Input, SearchField } from "react-aria-components";
 
 import { useDebouncedSearch } from "../../hooks/use-debounced-search";
-
-const SEARCH_SHORTCUT = "/";
-
-function ownsTheKeyboard(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
-      !!target.closest('[role="dialog"], [role="listbox"], [role="menu"]'))
-  );
-}
+import { SEARCH_SHORTCUT, useSearchShortcut } from "./use-search-shortcut";
 
 function FilterPanelRoot({ children }: { children: ReactNode }) {
   return (
@@ -53,25 +43,7 @@ function FilterPanelSearch({
 }: FilterPanelSearchProps) {
   const search = useDebouncedSearch(value, onSearch);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const focusOnShortcut = (event: KeyboardEvent) => {
-      if (
-        event.key !== SEARCH_SHORTCUT ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        ownsTheKeyboard(event.target)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      inputRef.current?.focus();
-    };
-
-    document.addEventListener("keydown", focusOnShortcut);
-    return () => document.removeEventListener("keydown", focusOnShortcut);
-  }, []);
+  useSearchShortcut(inputRef);
 
   return (
     <SearchField
