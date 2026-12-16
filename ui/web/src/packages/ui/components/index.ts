@@ -50,6 +50,7 @@ export * from "./id/copyable-value";
 export * from "./id/id";
 export * from "./illustration/illustration";
 export * from "./illustration/illustration.constants";
+export * from "./kbd/kbd";
 export * from "./link/link";
 export * from "./login-banner/login-banner";
 export * from "./logo/logo";
