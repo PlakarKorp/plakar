@@ -434,5 +434,13 @@ function NavNodeRenderer({
     );
   }
 
-  return <NavList.Item key={nodeKey} {...rest} onAction={onAction} />;
+  // A collapsed sidebar has no room for the text after the label.
+  return (
+    <NavList.Item
+      key={nodeKey}
+      {...rest}
+      altText={isSidebarExpanded ? rest.altText : undefined}
+      onAction={onAction}
+    />
+  );
 }
