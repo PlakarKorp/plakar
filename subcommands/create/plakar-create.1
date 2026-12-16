@@ -6,7 +6,10 @@
 .Nd Create a new Plakar repository
 .Sh SYNOPSIS
 .Nm plakar create
+.Op Fl hashing Ar algorithm
+.Op Fl no-compression
 .Op Fl plaintext
+.Op Fl weak-passphrase
 .Sh DESCRIPTION
 The
 .Nm plakar create
@@ -15,9 +18,21 @@ command creates a new Plakar repository at the specified path which defaults to
 .Pp
 The options are as follows:
 .Bl -tag -width Ds
+.It Fl hashing Ar algorithm
+Set the hashing algorithm used for digests.
+The supported algorithms are
+.Cm BLAKE3 ,
+the default, and
+.Cm SHA256 .
+.It Fl no-compression
+Disable transparent compression for the repository.
 .It Fl plaintext
 Disable transparent encryption for the repository.
 If specified, the repository will not use encryption.
+.It Fl weak-passphrase
+Allow a weak passphrase to protect the repository.
+By default, a passphrase whose estimated entropy is below 80 bits
+is rejected.
 .El
 .Sh ENVIRONMENT
 .Bl -tag -width PLAKAR_PASSPHRASE
