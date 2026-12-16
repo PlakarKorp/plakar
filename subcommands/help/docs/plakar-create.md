@@ -41,8 +41,7 @@ The options are as follows:
 **-weak-passphrase**
 
 > Allow a weak passphrase to protect the repository.
-> By default, a passphrase whose estimated entropy is below 80 bits
-> is rejected.
+> By default, a passphrase without enough entropy is rejected.
 
 # ENVIRONMENT
 
