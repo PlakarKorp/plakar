@@ -50,6 +50,8 @@ export type SidebarSlots = {
   hideBadges?: boolean;
   /** Puts the sidebar toggle under the logo instead of the bottom row. */
   toggleOnTop?: boolean;
+  /** Rendered between the logo and the entries, e.g. a search button. */
+  search?: (context: SidebarSlotContext) => ReactNode;
 };
 
 export type ContentProps = {
@@ -188,6 +190,8 @@ export function Content({
           </div>
         )}
       </div>
+
+      {slots?.search?.(slotContext)}
 
       {/* Only the entries scroll: the logo and the account stay in reach. */}
       <div
