@@ -4,11 +4,13 @@ package plugins
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"syscall"
@@ -66,6 +68,19 @@ func TestStdioConnCloseKillsPluginIgnoringEOF(t *testing.T) {
 	}
 }
 
+func TestStdioConnCloseNotHeldByOrphanedStderr(t *testing.T) {
+	// A non-file Stderr makes Wait copy the pipe, which a leftover child of
+	// the plugin keeps open.
+	conn, child := runStdioHelper(t, "orphan-stderr", &bytes.Buffer{})
+	t.Cleanup(func() { syscall.Kill(child, syscall.SIGKILL) })
+
+	start := time.Now()
+	conn.Close()
+	if elapsed := time.Since(start); elapsed > 10*time.Second {
+		t.Fatalf("Close took %s, held by the plugin's child", elapsed)
+	}
+}
+
 // TestStdioHelper is not a test: it is the plugin spawned by the StdioConn
 // tests. It reports a pid on its first line, then behaves per mode.
 func TestStdioHelper(t *testing.T) {
@@ -79,6 +94,14 @@ func TestStdioHelper(t *testing.T) {
 		io.Copy(io.Discard, os.Stdin)
 		time.Sleep(time.Minute)
 
+	case "orphan-stderr":
+		child := exec.Command("sleep", "60")
+		child.Stderr = os.Stderr
+		if err := child.Start(); err != nil {
+			os.Exit(1)
+		}
+		fmt.Println(child.Process.Pid)
+		io.Copy(io.Discard, os.Stdin)
 	}
 	os.Exit(0)
 }
