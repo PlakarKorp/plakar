@@ -2,12 +2,16 @@ package digest
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
 
 	_ "github.com/PlakarKorp/integrations/fs/exporter"
+	"github.com/PlakarKorp/kloset/connectors"
+	"github.com/PlakarKorp/kloset/objects"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
@@ -158,4 +162,200 @@ func TestExecuteCmdDigestWrongHashing(t *testing.T) {
 	subcommand := &Digest{}
 	err := subcommand.Parse(ctx, args)
 	require.Error(t, err, "at least one parameter is required")
+}
+
+const nSources = 3
+
+// sourceFiles is the content of source i: a file only it has, and a file at a
+// path every source has, with content that differs per source.
+func sourceFiles(i int) map[string]string {
+	return map[string]string{
+		fmt.Sprintf("/src%d/file.txt", i): fmt.Sprintf("only in source %d", i),
+		"/shared.txt":                     fmt.Sprintf("shared, source %d", i),
+	}
+}
+
+// generateMultiSourceSnapshot builds one snapshot with nSources sources, source
+// i holding sourceFiles(i), and returns its hex identifier.
+func generateMultiSourceSnapshot(t *testing.T, bufOut, bufErr *bytes.Buffer) (*repository.Repository, *appcontext.AppContext, string) {
+	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+
+	builder, err := snapshot.Create(repo, repository.DefaultType, "", objects.NilMac, &snapshot.BuilderOptions{Name: "multi_source"})
+	require.NoError(t, err)
+
+	for i := range nSources {
+		imp, err := ptesting.NewMockImporter(repo.AppContext(), &connectors.Options{},
+			"mock", map[string]string{"location": "mock://place"})
+		require.NoError(t, err)
+
+		var files []ptesting.MockFile
+		for p, content := range sourceFiles(i) {
+			files = append(files, ptesting.NewMockFile(p, 0644, content))
+		}
+		imp.(*ptesting.MockImporter).SetFiles(files)
+
+		src, err := snapshot.NewSource(repo.AppContext(), imp)
+		require.NoError(t, err)
+		require.NoError(t, builder.Backup(src))
+	}
+
+	require.NoError(t, builder.Commit())
+	require.NoError(t, builder.Close())
+	require.NoError(t, builder.Repository().RebuildState())
+
+	return repo, ctx, hex.EncodeToString(builder.Header.Identifier[:])
+}
+
+type digestLine struct {
+	path   string
+	digest string
+}
+
+func sha256Line(path, content string) digestLine {
+	return digestLine{path: path, digest: fmt.Sprintf("%x", sha256.Sum256([]byte(content)))}
+}
+
+// sourceLines is what digesting all of source i must print.
+func sourceLines(i int) []digestLine {
+	var lines []digestLine
+	for p, content := range sourceFiles(i) {
+		lines = append(lines, sha256Line(p, content))
+	}
+	return lines
+}
+
+// requireDigestLines checks that output holds exactly one line per expected
+// digest, each naming its path. How a line names its source is left open.
+func requireDigestLines(t *testing.T, output string, want []digestLine) {
+	t.Helper()
+	got := strings.Split(strings.TrimRight(output, "\n"), "\n")
+	if output == "" {
+		got = nil
+	}
+	require.Len(t, got, len(want), "output:\n%s", output)
+	for _, w := range want {
+		found := false
+		for _, line := range got {
+			if strings.Contains(line, "("+w.path+")") && strings.HasSuffix(line, "= "+w.digest) {
+				found = true
+				break
+			}
+		}
+		require.True(t, found, "no line for %s = %s in output:\n%s", w.path, w.digest, output)
+	}
+}
+
+func TestExecuteCmdDigestMultiSource(t *testing.T) {
+	var all []digestLine
+	for i := range nSources {
+		all = append(all, sourceLines(i)...)
+	}
+
+	tests := []struct {
+		name   string
+		target func(id string) []string
+		want   []digestLine
+	}{
+		{
+			name:   "no source index digests every source",
+			target: func(id string) []string { return []string{id} },
+			want:   all,
+		},
+		{
+			name:   "first source only",
+			target: func(id string) []string { return []string{id + "@0"} },
+			want:   sourceLines(0),
+		},
+		{
+			name:   "middle source only",
+			target: func(id string) []string { return []string{id + "@1"} },
+			want:   sourceLines(1),
+		},
+		{
+			name:   "last source only",
+			target: func(id string) []string { return []string{id + fmt.Sprintf("@%d", nSources-1)} },
+			want:   sourceLines(nSources - 1),
+		},
+		{
+			name:   "path shared by every source is read from the selected one",
+			target: func(id string) []string { return []string{id + "@1:/shared.txt"} },
+			want:   []digestLine{sha256Line("/shared.txt", "shared, source 1")},
+		},
+		{
+			name:   "path only in the selected source",
+			target: func(id string) []string { return []string{id + "@2:/src2/file.txt"} },
+			want:   []digestLine{sha256Line("/src2/file.txt", "only in source 2")},
+		},
+		{
+			name:   "directory in the selected source",
+			target: func(id string) []string { return []string{id + "@0:/src0"} },
+			want:   []digestLine{sha256Line("/src0/file.txt", "only in source 0")},
+		},
+		{
+			name: "several targets on different sources",
+			target: func(id string) []string {
+				return []string{id + "@0:/shared.txt", id + "@2:/shared.txt"}
+			},
+			want: []digestLine{
+				sha256Line("/shared.txt", "shared, source 0"),
+				sha256Line("/shared.txt", "shared, source 2"),
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bufOut := bytes.NewBuffer(nil)
+			repo, ctx, id := generateMultiSourceSnapshot(t, bufOut, bytes.NewBuffer(nil))
+
+			cmd := &Digest{}
+			require.NoError(t, cmd.Parse(ctx, tt.target(id)))
+			status, err := cmd.Execute(ctx, repo)
+			require.NoError(t, err)
+			require.Equal(t, 0, status)
+			requireDigestLines(t, bufOut.String(), tt.want)
+		})
+	}
+}
+
+func TestExecuteCmdDigestMultiSourceErrors(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+	}{
+		{name: "source index out of range", target: fmt.Sprintf("@%d", nSources)},
+		{name: "negative source index", target: "@-1"},
+		{name: "non numeric source index", target: "@x"},
+		{name: "path missing from the selected source", target: "@1:/src0/file.txt"},
+		{name: "path without source index missing from some sources", target: ":/src0/file.txt"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bufErr := bytes.NewBuffer(nil)
+			repo, ctx, id := generateMultiSourceSnapshot(t, bytes.NewBuffer(nil), bufErr)
+
+			cmd := &Digest{}
+			require.NoError(t, cmd.Parse(ctx, []string{id + tt.target}))
+			status, err := cmd.Execute(ctx, repo)
+			require.Error(t, err)
+			require.Equal(t, 1, status)
+			require.Contains(t, bufErr.String(), "digest: ")
+		})
+	}
+}
+
+func TestExecuteCmdDigestMultiSourceBadTargetDoesNotStopOthers(t *testing.T) {
+	bufOut := bytes.NewBuffer(nil)
+	repo, ctx, id := generateMultiSourceSnapshot(t, bufOut, bytes.NewBuffer(nil))
+
+	cmd := &Digest{}
+	require.NoError(t, cmd.Parse(ctx, []string{
+		id + fmt.Sprintf("@%d", nSources),
+		id + "@2:/shared.txt",
+	}))
+	status, err := cmd.Execute(ctx, repo)
+	require.Error(t, err)
+	require.Equal(t, 1, status)
+	requireDigestLines(t, bufOut.String(), []digestLine{sha256Line("/shared.txt", "shared, source 2")})
 }
