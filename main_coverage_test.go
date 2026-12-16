@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PlakarKorp/plakar/exitcodes"
 	ptesting "github.com/PlakarKorp/plakar/testing"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/stretchr/testify/require"
@@ -166,7 +167,7 @@ func TestEntryPoint_UnknownCommand(t *testing.T) {
 
 func TestEntryPoint_MissingKeyfile(t *testing.T) {
 	status, _, stderr := runEntryPoint(t, "-keyfile", "/no/such/keyfile", "version")
-	require.Equal(t, 1, status)
+	require.Equal(t, exitcodes.AuthFailure, status)
 	require.Contains(t, stderr, "could not read key file")
 }
 

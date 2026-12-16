@@ -376,7 +376,7 @@ func entryPoint() int {
 		data, err := os.ReadFile(opt_keyfile)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s: could not read key file: %s\n", progName(), err)
-			return 1
+			return exitcodes.AuthFailure
 		}
 		secretFromKeyfile = strings.TrimSuffix(string(data), "\n")
 	}
@@ -433,7 +433,7 @@ func entryPoint() int {
 	passphrase, err := getPassphraseFromEnv(ctx, storeConfig)
 	if err != nil {
 		logger.Stderr("%s: %s\n", progName(), err)
-		return 1
+		return exitcodes.AuthFailure
 	}
 	if passphrase != "" {
 		ctx.KeyFromFile = passphrase
@@ -619,7 +619,11 @@ func getPassphraseFromEnv(ctx *appcontext.AppContext, params map[string]string) 
 
 	if cmd, ok := params["passphrase_cmd"]; ok {
 		delete(params, "passphrase_cmd")
-		return utils.GetPassphraseFromCommand(cmd)
+		pass, err := utils.GetPassphraseFromCommand(cmd)
+		if err != nil {
+			return "", fmt.Errorf("passphrase_cmd: %w", err)
+		}
+		return pass, nil
 	}
 
 	if pass, ok := os.LookupEnv("PLAKAR_PASSPHRASE"); ok {
