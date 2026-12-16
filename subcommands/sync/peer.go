@@ -83,9 +83,9 @@ func OpenPeer(ctx *appcontext.AppContext, location string, prompt bool) (_ stora
 			peerSecret = key
 		} else if prompt {
 			for {
-				passphrase, err := utils.GetPassphrase("destination store")
+				passphrase, err := utils.GetPassphrase(location)
 				if err != nil {
-					return nil, nil, nil, fmt.Errorf("failed to read passphrase for destination store: %w", err)
+					return nil, nil, nil, fmt.Errorf("failed to read passphrase: %w", err)
 				}
 
 				key, err := encryption.DeriveKey(peerStoreConfig.Encryption.KDFParams, passphrase)

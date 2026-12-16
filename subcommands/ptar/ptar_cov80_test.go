@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	_ "github.com/PlakarKorp/integrations/fs/importer"
 	_ "github.com/PlakarKorp/integrations/ptar/storage"
@@ -28,7 +29,7 @@ func TestCov80PtarParseUnknownPeerInConfig(t *testing.T) {
 		"-k", "@no-such-peer",
 	})
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "peer repository")
+	require.Contains(t, err.Error(), "peer store")
 }
 
 // TestCov80PtarParseEncryptedPeerConfigPassphrase drives the encrypted-peer
@@ -133,4 +134,73 @@ func TestCov80PtarExecuteUnknownHashing(t *testing.T) {
 	status, err := cmd.Execute(ctx, repo)
 	require.Error(t, err)
 	require.Equal(t, 1, status)
+}
+
+func TestPtarParseEncryptedPeerPassphraseCmd(t *testing.T) {
+	peerPass := []byte("peer-secret-pass")
+	srcRepo, _ := ptesting.GenerateRepository(t, nil, nil, &peerPass)
+
+	tests := []struct {
+		name    string
+		command string
+		wantErr string
+	}{
+		{name: "right passphrase", command: "echo " + string(peerPass)},
+		{name: "wrong passphrase", command: "echo wrong-passphrase", wantErr: "invalid passphrase"},
+		{name: "command fails", command: "false", wantErr: "exit status 1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, ctx := ptesting.GenerateRepositoryWithoutConfig(t, nil, nil, nil)
+			ctx.Config = config.NewConfig()
+			ctx.Config.Repositories["peer"] = map[string]string{
+				"location":       srcRepo.Root(),
+				"passphrase_cmd": tt.command,
+			}
+
+			cmd := &Ptar{}
+			err := cmd.Parse(ctx, []string{
+				"-plaintext",
+				"-o", filepath.Join(t.TempDir(), "a.ptar"),
+				"-k", "@peer",
+			})
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, cmd.SyncSecrets, 1)
+		})
+	}
+}
+
+// With no terminal the prompt for a -k store fails on every read: Parse
+// must report it instead of prompting again.
+func TestPtarParsePeerPassphraseReadErrorDoesNotLoop(t *testing.T) {
+	if tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0); err == nil {
+		tty.Close()
+		t.Skip("needs a process with no controlling terminal")
+	}
+
+	peerPass := []byte("peer-secret-pass")
+	srcRepo, _ := ptesting.GenerateRepository(t, nil, nil, &peerPass)
+	_, ctx := ptesting.GenerateRepositoryWithoutConfig(t, nil, nil, nil)
+	ctx.Config = config.NewConfig()
+
+	done := make(chan error, 1)
+	go func() {
+		cmd := &Ptar{}
+		done <- cmd.Parse(ctx, []string{
+			"-plaintext",
+			"-o", filepath.Join(t.TempDir(), "a.ptar"),
+			"-k", srcRepo.Root(),
+		})
+	}()
+
+	select {
+	case err := <-done:
+		require.ErrorContains(t, err, "failed to read passphrase")
+	case <-time.After(10 * time.Second):
+		t.Fatal("Parse is still retrying a passphrase read that cannot succeed")
+	}
 }
