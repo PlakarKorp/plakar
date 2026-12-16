@@ -238,13 +238,11 @@ func (cmd *Cached) ListenAndServe(ctx *appcontext.AppContext) error {
 		}
 
 		cmd.runningJobs <- newJob
+		if err := ctx.ReloadConfig(); err != nil {
+			ctx.GetLogger().Warn("could not load configuration: %v", err)
+		}
 		go func() {
 			defer func() { cmd.runningJobs <- jobDone }()
-
-			if err := ctx.ReloadConfig(); err != nil {
-				ctx.GetLogger().Warn("could not load configuration: %v", err)
-			}
-
 			cmd.handleCachedClient(ctx, conn)
 		}()
 	}
