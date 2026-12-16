@@ -170,6 +170,7 @@ export const IconTypes = [
   "stop",
   "success-circle",
   "sun",
+  "table-columns",
   "tags",
   "trash",
   "upload",
