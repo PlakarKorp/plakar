@@ -40,6 +40,8 @@ declare module "@tanstack/react-table" {
   > {
     cellClassName?: string;
     skeleton?: React.ReactNode;
+    /** Name of the column in the column picker. Left out, it is not listed. */
+    label?: string;
   }
   /* eslint-enable @typescript-eslint/no-unused-vars, unused-imports/no-unused-vars */
 }
