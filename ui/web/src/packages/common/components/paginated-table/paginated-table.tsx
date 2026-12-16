@@ -71,6 +71,16 @@ type PaginatedTableProps<T extends RowData> = {
    * whose group key differs from the previous row's, on the current page only.
    */
   getGroup?: (row: T) => { key: string; label: ReactNode } | undefined;
+
+  /** Compact rows fit more of a long list on screen. */
+  density?: TableDensity;
+};
+
+type TableDensity = "comfortable" | "compact";
+
+const CELL_PADDING: Record<TableDensity, string> = {
+  comfortable: "p-2",
+  compact: "px-2 py-1",
 };
 
 export function PaginatedTable<T extends RowData>({
@@ -87,6 +97,7 @@ export function PaginatedTable<T extends RowData>({
   getEmptyContent,
   onRowContextMenu,
   getGroup,
+  density = "comfortable",
 }: PaginatedTableProps<T>) {
   const handleRetry = () => {
     query.refetch();
@@ -145,7 +156,7 @@ export function PaginatedTable<T extends RowData>({
                   key={header.id}
                   isRowHeader={index === 0}
                   className={clsx(
-                    "p-2",
+                    CELL_PADDING[density],
                     header.column.columnDef.meta?.cellClassName
                   )}
                   style={
@@ -242,6 +253,7 @@ export function PaginatedTable<T extends RowData>({
                       hasExpandColumn={hasExpandColumn}
                       isTree={isTree}
                       onContextMenu={onRowContextMenu}
+                      density={density}
                     />
                   </Fragment>
                 );
@@ -289,6 +301,7 @@ type InteractiveRowProps<T extends RowData> = {
   hasExpandColumn: boolean;
   isTree: boolean;
   onContextMenu?: (row: T, event: MouseEvent) => void;
+  density: TableDensity;
 };
 
 function InteractiveRowInner<T extends RowData>({
@@ -302,6 +315,7 @@ function InteractiveRowInner<T extends RowData>({
   hasExpandColumn,
   isTree,
   onContextMenu,
+  density,
 }: InteractiveRowProps<T>) {
   const withSoftSelection = onSoftSelect !== undefined;
   const canExpand = row.getCanExpand() || !!getExpandedContent;
@@ -378,7 +392,10 @@ function InteractiveRowInner<T extends RowData>({
           return (
             <Cell
               key={cell.id}
-              className={clsx("p-2", cell.column.columnDef.meta?.cellClassName)}
+              className={clsx(
+                CELL_PADDING[density],
+                cell.column.columnDef.meta?.cellClassName
+              )}
             >
               {isTree && idx === 0 ? (
                 <div
