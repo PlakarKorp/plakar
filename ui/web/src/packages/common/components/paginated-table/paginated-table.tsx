@@ -13,7 +13,15 @@ import {
   TableFeatures,
 } from "@tanstack/react-table";
 import clsx from "clsx";
-import { Dispatch, Fragment, memo, MouseEvent, ReactNode } from "react";
+import {
+  Dispatch,
+  Fragment,
+  memo,
+  MouseEvent,
+  ReactNode,
+  useEffect,
+  useRef,
+} from "react";
 import {
   Cell,
   Column,
@@ -25,6 +33,7 @@ import {
 } from "react-aria-components";
 
 import { PaginationResponse } from "../../api/pagination";
+import { ownsTheKeyboard } from "../filter-panel/use-search-shortcut";
 import { Pagination } from "./pagination";
 import { TableRowsSkeleton } from "./row-skeleton";
 import { AppTableFeatures } from "./table-features";
@@ -76,6 +85,19 @@ type PaginatedTableProps<T extends RowData> = {
 
   /** Compact rows fit more of a long list on screen. */
   density?: TableDensity;
+
+  /**
+   * Makes a click select the row instead of following its link, for a list
+   * shown beside a detail pane. J and K move the selection, Enter opens the
+   * row and Escape clears it.
+   */
+  selection?: RowSelection<T>;
+};
+
+type RowSelection<T> = {
+  selectedId: string | undefined;
+  onSelect: (row: T | null) => void;
+  onOpen?: (row: T) => void;
 };
 
 type TableDensity = "comfortable" | "compact";
@@ -100,6 +122,7 @@ export function PaginatedTable<T extends RowData>({
   onRowContextMenu,
   getGroup,
   density = "comfortable",
+  selection,
 }: PaginatedTableProps<T>) {
   const handleRetry = () => {
     query.refetch();
@@ -116,6 +139,8 @@ export function PaginatedTable<T extends RowData>({
   const colCount = table.getVisibleLeafColumns().length + extraColCount;
 
   const rows = table.getRowModel().rows;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useRowCursor(rows, selection, bodyRef);
   const groups =
     getGroup && !isTree ? rows.map((row) => getGroup(row.original)) : [];
 
@@ -130,6 +155,7 @@ export function PaginatedTable<T extends RowData>({
       )}
 
       <div
+        ref={bodyRef}
         className="border-secondary overflow-auto rounded-lg border"
         onKeyDownCapture={stopTypeaheadOnTextEntry}
       >
@@ -226,16 +252,20 @@ export function PaginatedTable<T extends RowData>({
 
                 // handle soft selection
                 const selectedItem = softSelectionState?.[0];
-                const isSoftSelected = !!(
-                  isSoftSelectionEnabledForRow?.(row.original) &&
-                  selectedItem != null &&
-                  table.options.getRowId?.(selectedItem, 0) === row.id
-                );
-                const handleSoftSelect = isSoftSelectionEnabledForRow?.(
-                  row.original
-                )
-                  ? softSelectionState?.[1]
-                  : undefined;
+                const isSoftSelected = selection
+                  ? selection.selectedId === row.id
+                  : !!(
+                      isSoftSelectionEnabledForRow?.(row.original) &&
+                      selectedItem != null &&
+                      table.options.getRowId?.(selectedItem, 0) === row.id
+                    );
+                // A click on the selected row keeps it selected: only Escape
+                // and the pane close it.
+                const handleSoftSelect = selection
+                  ? () => selection.onSelect(row.original)
+                  : isSoftSelectionEnabledForRow?.(row.original)
+                    ? softSelectionState?.[1]
+                    : undefined;
 
                 return (
                   <Fragment key={row.id}>
@@ -248,7 +278,7 @@ export function PaginatedTable<T extends RowData>({
                       table={table}
                       row={row}
                       isExpanded={row.getIsExpanded()}
-                      getLink={getLink}
+                      getLink={selection ? undefined : getLink}
                       isSoftSelected={isSoftSelected}
                       onSoftSelect={handleSoftSelect}
                       getExpandedContent={getExpandedContent}
@@ -343,6 +373,7 @@ function InteractiveRowInner<T extends RowData>({
     <>
       <TableRow
         key={row.id}
+        data-row-id={row.id}
         href={getLink?.(row.original)}
         className={clsx(
           "align-center group border-secondary text-primary relative",
@@ -443,6 +474,61 @@ function InteractiveRowInner<T extends RowData>({
 }
 
 const InteractiveRow = memo(InteractiveRowInner) as typeof InteractiveRowInner;
+
+/** Moves the selection from the keyboard and keeps the selected row in view. */
+function useRowCursor<T extends RowData>(
+  rows: Row<AppTableFeatures, T>[],
+  selection: RowSelection<T> | undefined,
+  bodyRef: React.RefObject<HTMLDivElement | null>
+) {
+  const selectedId = selection?.selectedId;
+
+  useEffect(() => {
+    if (!selection) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        ownsTheKeyboard(event.target)
+      ) {
+        return;
+      }
+
+      const index = rows.findIndex((row) => row.id === selectedId);
+      const key = event.key.toLowerCase();
+      let next: Row<AppTableFeatures, T> | undefined;
+
+      if (key === "j") {
+        next = rows[Math.min(index + 1, rows.length - 1)];
+      } else if (key === "k") {
+        next = rows[index < 0 ? 0 : Math.max(index - 1, 0)];
+      } else if (key === "enter" && index >= 0 && selection.onOpen) {
+        selection.onOpen(rows[index].original);
+      } else if (key === "escape" && index >= 0) {
+        selection.onSelect(null);
+      } else {
+        return;
+      }
+
+      event.preventDefault();
+      if (next) {
+        selection.onSelect(next.original);
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [rows, selection, selectedId]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    bodyRef.current
+      ?.querySelector(`[data-row-id="${CSS.escape(selectedId)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [bodyRef, selectedId]);
+}
 
 // Caret movement / selection keys. A focused text field must be allowed
 // to receive them — modifiers included (Shift/Cmd/Ctrl/Alt).

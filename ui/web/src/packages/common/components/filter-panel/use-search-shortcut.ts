@@ -2,7 +2,8 @@ import { RefObject, useEffect } from "react";
 
 export const SEARCH_SHORTCUT = "/";
 
-function ownsTheKeyboard(target: EventTarget | null) {
+/** Whether a focused control uses the keys itself, e.g. a text input. */
+export function ownsTheKeyboard(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
