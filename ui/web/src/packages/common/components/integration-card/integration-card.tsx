@@ -1,4 +1,5 @@
 import { Button, Icon, Link, Typography } from "@plakar-ui/ui/components";
+import clsx from "clsx";
 import { ReactNode } from "react";
 import { LinkProps } from "react-aria-components";
 
@@ -144,7 +145,13 @@ export function IntegrationCard({
       <Typography size="sm" className="text-secondary line-clamp-2 min-h-10">
         {description}
       </Typography>
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      {/* Cards of a row share its height: the tags stay at the bottom. */}
+      <div
+        className={clsx(
+          "flex flex-wrap items-center justify-between gap-x-2 gap-y-1",
+          !detailHref && "mt-auto"
+        )}
+      >
         <IntegrationTypeTags types={types} />
         {latestVersion && onViewChangelog && (
           <IntegrationChangelogLink
