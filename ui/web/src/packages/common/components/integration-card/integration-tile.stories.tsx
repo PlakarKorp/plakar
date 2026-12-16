@@ -37,6 +37,13 @@ export const UpdateAvailable: Story = {
   },
 };
 
+export const WithChangelog: Story = {
+  args: {
+    ...UpdateAvailable.args,
+    onViewChangelog: fn(),
+  },
+};
+
 export const Updating: Story = {
   args: {
     latestVersion: "v1.1.10",
