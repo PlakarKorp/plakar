@@ -165,6 +165,11 @@ func TestBackupForcedTimestampInFutureRejected(t *testing.T) {
 	require.Contains(t, err.Error(), "future")
 }
 
+func TestBackupForcedTimestampEmptyRejected(t *testing.T) {
+	_, err, _, _ := runBackup(t, []string{"-force-timestamp", ""}, nil)
+	require.ErrorContains(t, err, "empty timestamp")
+}
+
 func TestBackupTagViaFlag(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)

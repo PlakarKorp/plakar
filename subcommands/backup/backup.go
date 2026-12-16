@@ -131,7 +131,12 @@ func (cmd *Backup) CobraCommand() *cobra.Command {
 	c.Flags().BoolVar(&cmd.NoXattr, "no-xattr", false, "do not back up extended attributes")
 	c.Flags().StringVar(&cmd.Cache, "cache", "vfs", "path to store vfs cache, 'no' for uncached and 'vfs' for the default in memory cache")
 	c.Flags().BoolVar(&cmd.NoProgress, "no-progress", false, "do not display progress")
-	c.Flags().Var(subcommands.GoValue(locate.NewTimeFlag(&cmd.ForcedTimestamp)), "force-timestamp", "force a timestamp")
+	c.Flags().Func("force-timestamp", "force a timestamp", func(s string) error {
+		if s == "" {
+			return fmt.Errorf("empty timestamp")
+		}
+		return locate.NewTimeFlag(&cmd.ForcedTimestamp).Set(s)
+	})
 	return c
 }
 
