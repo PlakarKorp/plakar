@@ -20,7 +20,7 @@ export function CreatedCell({ date }: { date: EnrichedDate }) {
       <Typography
         as="span"
         size="xs"
-        className="text-tertiary truncate max-md:hidden"
+        className="text-tertiary page-narrow:hidden truncate max-md:hidden"
       >
         {date.relativeToNow()}
       </Typography>

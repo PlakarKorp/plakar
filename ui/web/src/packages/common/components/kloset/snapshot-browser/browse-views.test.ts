@@ -96,6 +96,7 @@ describe("browse views", () => {
       videos: 0,
       music: 1,
       documents: 3,
+      mails: 0,
     });
   });
 
@@ -110,6 +111,7 @@ describe("browse views", () => {
       videos: 3,
       music: 0,
       documents: 2,
+      mails: 0,
     });
   });
 
@@ -178,6 +180,13 @@ describe("browse views", () => {
         "application/pdf": 2,
         "application/zip": 5,
       })
-    ).toEqual({ all: 17, photos: 5, videos: 0, music: 1, documents: 6 });
+    ).toEqual({
+      all: 17,
+      photos: 5,
+      videos: 0,
+      music: 1,
+      documents: 6,
+      mails: 0,
+    });
   });
 });

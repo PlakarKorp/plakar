@@ -53,7 +53,7 @@ func TestNetcovGetEmitterAlertingEnabledReturnsHttp(t *testing.T) {
 	em := r.getEmitter()
 	he, ok := em.(*HttpEmitter)
 	require.True(t, ok, "expected *HttpEmitter when alerting is enabled, got %T", em)
-	require.Equal(t, srv.URL, he.url)
+	require.Equal(t, srv.URL+"/v1/reporting/reports", he.url)
 	require.Equal(t, "tok", he.token)
 }
 

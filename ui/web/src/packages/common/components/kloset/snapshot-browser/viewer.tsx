@@ -10,7 +10,11 @@ import clsx from "clsx";
 import { ReactNode, useState } from "react";
 import { Button as RAButton, Key } from "react-aria-components";
 
-import { ContentType, Size } from "@plakar-ui/common/api/enrich";
+import {
+  ContentType,
+  EXCHANGE_ITEM_TYPE,
+  Size,
+} from "@plakar-ui/common/api/enrich";
 import {
   ReadFileParams,
   SnapshotType,
@@ -24,17 +28,28 @@ import {
   useSpinner,
 } from "@plakar-ui/common/hooks";
 
+import { EmailViewer } from "./email-viewer";
 import { MountFileButton } from "./mount-file-button";
 import { useEntryURL } from "./use-entry-url";
 
 type ViewerVariant = "panel" | "stage";
 
-const WARNING_SIZE = Size(1024 * 1024 * 50);
-const MAX_SIZE = Size(1024 * 1024 * 100);
+const WARNING_SIZE = Size(50_000_000);
+const MAX_SIZE = Size(100_000_000);
+// An email is parsed in JavaScript and takes 4 to 5 times its size in
+// memory, where the browser renders the other types from the URL.
+const EMAIL_WARNING_SIZE = Size(20_000_000);
+const EMAIL_MAX_SIZE = Size(50_000_000);
+
+// The large files the user chose to preview, so the panel and the lightbox
+// do not ask again for the same file.
+const previewedLarge = new Set<string>();
 
 type ViewerProps = {
   variant: ViewerVariant;
   name: string;
+  // Identifies the file across the panel and the lightbox.
+  fileKey?: string;
   contentType: string;
   size?: ReturnType<typeof Size>;
   getUrl: (params?: ReadFileParams) => string;
@@ -48,6 +63,7 @@ type ViewerProps = {
 export function Viewer({
   variant,
   name,
+  fileKey,
   contentType,
   size,
   getUrl,
@@ -59,7 +75,12 @@ export function Viewer({
 }: ViewerProps) {
   const type = ContentType(contentType);
   const isStreamed = type.resolved === "video" || type.resolved === "audio";
-  const [isLargeConfirmed, setLargeConfirmed] = useState(false);
+  const isEmail = type.resolved === "email";
+  const warningSize = isEmail ? EMAIL_WARNING_SIZE : WARNING_SIZE;
+  const maxSize = isEmail ? EMAIL_MAX_SIZE : MAX_SIZE;
+  const [isLargeConfirmed, setLargeConfirmed] = useState(
+    () => !!fileKey && previewedLarge.has(fileKey)
+  );
   const [isUnreadable, setUnreadable] = useState(false);
   const onError = () => setUnreadable(true);
 
@@ -74,24 +95,36 @@ export function Viewer({
     </ViewerNotice>
   );
 
-  if (!isStreamed && size && size.Value >= MAX_SIZE.Value) {
+  if (!isStreamed && size && size.Value >= maxSize.Value) {
     return notice(
       "This file is too large to preview",
-      `It is ${size.Pretty}, over the ${MAX_SIZE.Pretty} preview limit.`
+      `It is ${size.Pretty}, over the ${maxSize.Pretty} preview limit.`
     );
   }
   if (
     !isStreamed &&
     size &&
-    size.Value >= WARNING_SIZE.Value &&
+    size.Value >= warningSize.Value &&
     !isLargeConfirmed
   ) {
     return notice(
       "This file is large",
       `It is ${size.Pretty} and may take a while to load.`,
-      <Button variant="secondary" onPress={() => setLargeConfirmed(true)}>
+      <Button
+        variant="secondary"
+        onPress={() => {
+          if (fileKey) previewedLarge.add(fileKey);
+          setLargeConfirmed(true);
+        }}
+      >
         Preview anyway
       </Button>
+    );
+  }
+  if (isUnreadable && type.raw === EXCHANGE_ITEM_TYPE) {
+    return notice(
+      "This Exchange item can't be previewed",
+      "It is backed up and can be restored."
     );
   }
   if (isUnreadable) {
@@ -171,6 +204,21 @@ export function Viewer({
           />
         </DocumentSheet>
       );
+    case "email":
+      return (
+        <DocumentSheet variant={variant}>
+          <EmailViewer
+            variant={variant}
+            name={name}
+            url={getUrl(
+              // The server converts an Exchange item to an .eml message.
+              type.raw === EXCHANGE_ITEM_TYPE ? { render: "eml" } : undefined
+            )}
+            onError={onError}
+            onExpand={onExpand}
+          />
+        </DocumentSheet>
+      );
     case "unknown":
       return notice("No preview for this type of file", type.raw);
   }
@@ -242,7 +290,7 @@ export function EntryViewer({
   onEnded,
 }: EntryViewerProps) {
   const { preview } = usePreview();
-  const { api } = useKlosetAPI();
+  const { api, repository } = useKlosetAPI();
   const isRegular = entry.file_info.mode.isRegular();
   const { getUrl, isColdStorage, error } = useEntryURL({
     snapshot: snapshot.identifier.Value,
@@ -305,11 +353,13 @@ export function EntryViewer({
       <Spinner />
     );
   }
+  const fileKey = `${repository}:${snapshot.identifier.Value}:${source}:${entry.path}`;
   return (
     <Viewer
-      key={entry.path}
+      key={fileKey}
       variant={variant}
       name={entry.file_info.name}
+      fileKey={fileKey}
       contentType={entry.contentType}
       size={entry.file_info.size}
       getUrl={getUrl}

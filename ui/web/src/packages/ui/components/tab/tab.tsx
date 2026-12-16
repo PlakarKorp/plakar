@@ -12,6 +12,7 @@ import {
 } from "react-aria-components";
 
 import { Icon, IconType, Tag, Tooltip, Typography } from "..";
+import { useHorizontalScroll } from "../../hooks/use-horizontal-scroll";
 import { TabDropdown } from "./tab-dropdown";
 import { getTabTriggerClassName, TabVariant } from "./tab-trigger";
 
@@ -51,6 +52,8 @@ function TabRoot<const T extends readonly TabItem[]>({
   onSelectionChange,
   action,
 }: TabProps<T>) {
+  const [tabListRef, fadeClassName] = useHorizontalScroll<HTMLDivElement>();
+
   return (
     <RATabs
       selectedKey={selected === null ? NO_TAB_SELECTED : selected}
@@ -58,39 +61,49 @@ function TabRoot<const T extends readonly TabItem[]>({
       className={clsx("max-w-full min-w-0", className)}
     >
       <div className="flex items-center gap-2">
-        <RATabList
-          aria-label={ariaLabel}
-          items={items}
-          className={clsx("scrollbar-hide flex min-w-0 overflow-auto", {
-            "max-w-fit gap-1": variant === "underlined",
-            "border-secondary bg-tertiary gap-1 rounded-lg border p-0.5":
+        {/* The frame sits outside the list, so the edge fades leave it whole. */}
+        <div
+          className={clsx("flex min-w-0", {
+            "max-w-fit": variant === "underlined",
+            "border-secondary bg-tertiary rounded-lg border":
               variant === "pill",
             "flex-1": fullWidth,
           })}
         >
-          {items.map((item) => (
-            <RATab
-              key={item.id}
-              id={item.id}
-              isDisabled={item.isDisabled}
-              className={clsx(
-                "flex-1",
-                getTabTriggerClassName({
-                  variant,
-                  isSelected: selected === item.id,
-                  isDisabled: item.isDisabled,
-                })
-              )}
-              {...(item.href ? { href: item.href } : {})}
-            >
-              <TabLabel item={item} />
+          <RATabList
+            ref={tabListRef}
+            aria-label={ariaLabel}
+            items={items}
+            className={clsx(
+              "scrollbar-hide flex min-w-0 flex-1 gap-1 overflow-auto",
+              fadeClassName,
+              { "p-0.5": variant === "pill" }
+            )}
+          >
+            {items.map((item) => (
+              <RATab
+                key={item.id}
+                id={item.id}
+                isDisabled={item.isDisabled}
+                className={clsx(
+                  "flex-1",
+                  getTabTriggerClassName({
+                    variant,
+                    isSelected: selected === item.id,
+                    isDisabled: item.isDisabled,
+                  })
+                )}
+                {...(item.href ? { href: item.href } : {})}
+              >
+                <TabLabel item={item} />
 
-              {variant === "underlined" && (
-                <SelectionIndicator className="border-accent absolute -bottom-0.5 left-0 h-1 w-full border-b-2 motion-safe:transition-[translate,width,height]" />
-              )}
-            </RATab>
-          ))}
-        </RATabList>
+                {variant === "underlined" && (
+                  <SelectionIndicator className="border-accent absolute -bottom-0.5 left-0 h-1 w-full border-b-2 motion-safe:transition-[translate,width,height]" />
+                )}
+              </RATab>
+            ))}
+          </RATabList>
+        </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>
       {items.some(({ content }) => content) && (

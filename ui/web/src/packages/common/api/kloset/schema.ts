@@ -1,11 +1,19 @@
 import std_path from "path";
 import z from "zod";
 
-import { Checksum, Date, Duration, Mode, Path, Size } from "../enrich";
+import {
+  Checksum,
+  Date,
+  Duration,
+  Mode,
+  Path,
+  Size,
+  withMailType,
+} from "../enrich";
 import { PaginationParams } from "../pagination";
 
 export const ReadFileParamsSchema = z.object({
-  render: z.enum(["code", "text", "text_styled", "auto"]).optional(),
+  render: z.enum(["code", "text", "text_styled", "auto", "eml"]).optional(),
   download: z.boolean().optional(),
 });
 
@@ -399,7 +407,10 @@ export const VFSEntrySchema = z
         (data.parent_path.endsWith("/") ? "" : "/") +
         data.file_info.name
     ),
-    contentType: data.object?.content_type ?? data.content_type ?? "",
+    contentType: withMailType(
+      data.file_info.name,
+      data.object?.content_type ?? data.content_type ?? ""
+    ),
   }));
 
 export type VFSEntryType = z.infer<typeof VFSEntrySchema>;
@@ -408,6 +419,56 @@ export const getSnapshotPathChildrenSchema = z.object({
   total: z.number(),
   items: z.array(VFSEntrySchema),
 });
+
+const MailboxFolderSchema = z.object({
+  kind: z.literal("folder"),
+  path: z.string(),
+  name: z.string(),
+});
+
+const MailboxMailSchema = z
+  .object({
+    kind: z.literal("mail"),
+    path: z.string(),
+    name: z.string(),
+    from_name: z.string().optional(),
+    from_address: z.string().optional(),
+    subject: z.string().optional(),
+    date: z.string().transform(Date).optional(),
+    read: z.boolean().nullable(),
+    flagged: z.boolean(),
+    unreadable: z.boolean().optional(),
+  })
+  .transform((data) => ({
+    kind: data.kind,
+    path: data.path,
+    name: data.name,
+    fromName: data.from_name ?? "",
+    fromAddress: data.from_address ?? "",
+    subject: data.subject ?? "",
+    date: data.date ?? null,
+    read: data.read,
+    flagged: data.flagged,
+    unreadable: data.unreadable ?? false,
+  }));
+
+export const getSnapshotPathMailsSchema = z.object({
+  total: z.number(),
+  mails: z.number(),
+  items: z.array(z.union([MailboxFolderSchema, MailboxMailSchema])),
+});
+
+export type MailboxItemType = z.infer<
+  typeof getSnapshotPathMailsSchema
+>["items"][number];
+
+export type getSnapshotPathMailsFn = (props: {
+  repository: string | undefined;
+  snapshot: string;
+  source: number;
+  path: string;
+  pagination: PaginationParams;
+}) => Promise<z.infer<typeof getSnapshotPathMailsSchema>>;
 
 export type getSnapshotPathChildrenFn = (props: {
   repository: string | undefined;

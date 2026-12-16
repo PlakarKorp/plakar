@@ -12,12 +12,16 @@ import { NAV_ITEMS, SUB_NAV_ITEMS } from "./layout.constants";
 import { getAccountMeQueryOptions } from "~/api/account/queries";
 import { getApiInfoQueryOptions } from "~/api/info/queries";
 import { useQuit } from "~/api/quit/mutations";
+import { Assistant } from "~/components/assistant/assistant";
+import { FloatingDemoButton } from "~/components/floating-button/floating-demo-button";
 import { KlosetDescription } from "~/components/kloset-description/kloset-description";
 import { NotificationsDrawer } from "~/components/notifications/drawer";
 import { NotificationsIcon } from "~/components/notifications/icon";
 import { QuitDialog } from "~/components/quit/quit-dialog";
 import { StoppedScreen } from "~/components/quit/stopped-screen";
+import { sidebarSlots } from "~/components/sidebar-community/sidebar-slots";
 import { useApi } from "~/hooks/use-api";
+import { NESTOR_SIZE, useAssistantWindow } from "~/hooks/use-assistant-window";
 import { useNotificationToast } from "~/hooks/use-notification-toast";
 
 type LayoutProps = PropsWithChildren<{
@@ -76,6 +80,7 @@ type ShellProps = PropsWithChildren<{
 
 function Shell({ repository, version, onQuit, children }: ShellProps) {
   const [open, setOpen] = useState(false);
+  const assistant = useAssistantWindow();
 
   useApi();
   useNotificationToast(repository);
@@ -103,6 +108,14 @@ function Shell({ repository, version, onQuit, children }: ShellProps) {
     [currentRoute]
   );
 
+  // Beside Nestor when he looks from his corner, above him when he stands, and
+  // out of the docked chat.
+  const demoButton = assistant.pageInset
+    ? { right: assistant.pageInset + 32, rise: 8 }
+    : assistant.isOpen
+      ? { right: 32, rise: NESTOR_SIZE + 14 }
+      : { right: NESTOR_SIZE, rise: 8 };
+
   return (
     <SidePanelProvider>
       <CommonLayout
@@ -124,8 +137,18 @@ function Shell({ repository, version, onQuit, children }: ShellProps) {
         footer={<KlosetDescription />}
         isDemo={demo_mode}
         onQuit={onQuit}
+        slots={sidebarSlots}
+        isFolded={assistant.foldsSidebar}
       >
-        {children}
+        {/* A docked chat narrows the page, not the screen: what depends on
+            the room left asks this container. */}
+        <div
+          ref={assistant.pageRef}
+          className="@container/page relative h-full transition-[margin] duration-280 ease-out motion-reduce:transition-none"
+          style={{ marginRight: assistant.pageInset }}
+        >
+          {children}
+        </div>
       </CommonLayout>
 
       <NotificationsDrawer
@@ -133,6 +156,15 @@ function Shell({ repository, version, onQuit, children }: ShellProps) {
         setOpen={setOpen}
         repository={repository}
       />
+
+      <Assistant view={assistant} />
+
+      {demo_mode && !(assistant.isOpen && assistant.mode === "small") && (
+        <FloatingDemoButton
+          bottom={`calc(var(--page-floor) + ${demoButton.rise}px)`}
+          right={`${demoButton.right}px`}
+        />
+      )}
     </SidePanelProvider>
   );
 }

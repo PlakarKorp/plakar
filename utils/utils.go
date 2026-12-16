@@ -112,9 +112,8 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 		return
 	}
 
-	var latestEntry *atom.Entry
 	for _, entry := range feed[0].Entry {
-		if !semver.IsValid(entry.Title) {
+		if !semver.IsValid(entry.Title) || semver.Prerelease(entry.Title) != "" {
 			continue
 		}
 		if semver.Compare(VERSION, entry.Title) >= 0 {
@@ -123,15 +122,15 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 
 		update.FoundCount++
 
-		if latestEntry == nil || semver.Compare(latestEntry.Title, entry.Title) < 0 {
-			latestEntry = entry
+		if update.Latest == "" || semver.Compare(update.Latest, entry.Title) < 0 {
+			update.Latest = entry.Title
 		}
 
-		if latestEntry.Content == nil {
+		if entry.Content == nil {
 			continue
 		}
 
-		body := latestEntry.Content.Body
+		body := entry.Content.Body
 		if strings.Contains(body, "SECURITY") {
 			update.SecurityFix = true
 		}

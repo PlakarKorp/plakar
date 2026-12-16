@@ -8,7 +8,7 @@ type DirPreviewProps = {
   snapshot: SnapshotType;
   source: number;
   childEntry: VFSEntryType;
-  onSnapshotChange: (snapshotId: string) => void;
+  onSnapshotChange: (snapshotId: string, preview?: string) => void;
 };
 
 export function DirectoryPreview({

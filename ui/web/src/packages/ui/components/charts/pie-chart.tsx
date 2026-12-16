@@ -17,6 +17,8 @@ type PieChartProps = {
   width?: number | `${number}%`;
   height?: number | `${number}%`;
   label?: ReactNode;
+  /** How long a change of the data takes to draw, in milliseconds. */
+  animationDuration?: number;
 };
 
 export function PieChart({
@@ -24,6 +26,7 @@ export function PieChart({
   width = "100%",
   height = "100%",
   label,
+  animationDuration,
 }: PieChartProps) {
   return (
     <ResponsiveContainer width={width} height={height}>
@@ -36,6 +39,9 @@ export function PieChart({
           innerRadius="70%"
           outerRadius="100%"
           paddingAngle={2}
+          animationDuration={animationDuration}
+          animationBegin={animationDuration ? 0 : undefined}
+          animationEasing={animationDuration ? "ease-out" : undefined}
         />
         {label !== undefined && (
           <>

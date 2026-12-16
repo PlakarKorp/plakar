@@ -17,14 +17,14 @@ import {
 } from "react-aria-components";
 
 import { Icon, IconType, Spinner, Typography } from "..";
-import { SelectListBoxItem } from "./select-item";
-import { SelectListBox } from "./select-list-box";
-import { SelectLoading } from "./select-loading";
-import { SelectSection } from "./select-section";
 import { FieldButton } from "../field/field-button";
 import { FieldLabel } from "../field/field-label";
 import { FieldSearch } from "../field/field-search";
 import { FieldSupportText } from "../field/field-support-text";
+import { SelectListBoxItem } from "./select-item";
+import { SelectListBox } from "./select-list-box";
+import { SelectLoading } from "./select-loading";
+import { SelectSection } from "./select-section";
 
 export type SelectOption = {
   id: string;
@@ -209,7 +209,7 @@ function SelectRoot({
                   className="flex min-w-0 flex-1 items-center gap-3"
                 >
                   {SelectValuePrefix}
-                  <SelectValue className="grid w-full grid-cols-1 text-left">
+                  <SelectValue className="grid w-full grid-cols-1 text-left [&_span]:truncate">
                     {({ defaultChildren, selectedText }) =>
                       selectedText
                         ? defaultChildren

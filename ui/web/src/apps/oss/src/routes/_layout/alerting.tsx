@@ -159,7 +159,7 @@ function AlertsTable({
       columnHelper.accessor("timestamp", {
         id: "created",
         header: () => "Created",
-        meta: { cellClassName: "md:w-42" },
+        meta: { cellClassName: "md:w-42 page-narrow:w-20" },
         cell: (info) => <CreatedCell date={info.getValue()} />,
       }),
       columnHelper.display({

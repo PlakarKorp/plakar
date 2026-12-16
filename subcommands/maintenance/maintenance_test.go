@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -40,7 +41,20 @@ func freshRepo(t *testing.T) (*repository.Repository, *appcontext.AppContext, *b
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	return repo, ctx, bufOut, bufErr
+}
+
+// startCached runs an in-process cached serving repo: maintenance rebuilds
+// the state through it once locked, and would otherwise try to spawn the test
+// binary as cached.
+func startCached(t *testing.T, ctx *appcontext.AppContext, repo *repository.Repository) {
+	t.Helper()
+	ctx.StoreConfig = map[string]string{"location": repo.Root()}
+	// cached reloads its configuration on every request and warns on
+	// stderr, which tests assert on, when it has no directory to load from.
+	ctx.ConfigDir = filepath.Join(ctx.CacheDir, "config")
+	ptesting.StartCached(t, ctx)
 }
 
 // runMaintenance constructs and runs a Maintenance subcommand. Output buffers
@@ -59,7 +73,7 @@ func runMaintenance(t *testing.T, ctx *appcontext.AppContext, repo *repository.R
 	bufOut.Reset()
 	bufErr.Reset()
 
-	locksBefore, err := repo.GetLocks()
+	locksBefore, err := repo.GetLocks(repo.AppContext())
 	require.NoError(t, err)
 	preCount := len(locksBefore)
 
@@ -71,7 +85,7 @@ func runMaintenance(t *testing.T, ctx *appcontext.AppContext, repo *repository.R
 	// Execute errored without ever taking a lock the count may already be
 	// at preCount; Eventually returns immediately in that case.
 	require.Eventually(t, func() bool {
-		locks, lerr := repo.GetLocks()
+		locks, lerr := repo.GetLocks(repo.AppContext())
 		if lerr != nil {
 			return false
 		}
@@ -102,11 +116,10 @@ func extraFiles(prefix string) []ptesting.MockFile {
 // storage (not the state index). Used to verify the actual delete on disk.
 func storePackfiles(t *testing.T, repo *repository.Repository) map[objects.MAC]struct{} {
 	t.Helper()
-	list, err := repo.Store().List(repo.AppContext(), storage.StorageResourcePackfile)
-	require.NoError(t, err)
-	out := make(map[objects.MAC]struct{}, len(list))
-	for _, m := range list {
-		out[m] = struct{}{}
+	out := make(map[objects.MAC]struct{})
+	for entry, err := range repo.Store().List(repo.AppContext(), storage.StorageResourcePackfile, 0) {
+		require.NoError(t, err)
+		out[entry.MAC] = struct{}{}
 	}
 	return out
 }
@@ -116,7 +129,8 @@ func storePackfiles(t *testing.T, repo *repository.Repository) map[objects.MAC]s
 func statePackfiles(t *testing.T, repo *repository.Repository) map[objects.MAC]struct{} {
 	t.Helper()
 	out := make(map[objects.MAC]struct{})
-	for m := range repo.ListPackfiles() {
+	for m, err := range repo.ListPackfiles() {
+		require.NoError(t, err)
 		out[m] = struct{}{}
 	}
 	return out
@@ -136,7 +150,7 @@ func colouredPackfiles(t *testing.T, repo *repository.Repository) map[objects.MA
 // used in NODELETION verification.
 func rawPackfileContents(t *testing.T, repo *repository.Repository, mac objects.MAC) ([]byte, error) {
 	t.Helper()
-	rd, err := repo.Store().Get(repo.AppContext(), storage.StorageResourcePackfile, mac, nil)
+	rd, err := repo.Store().Get(repo.AppContext(), storage.StorageResourcePackfile, 0, mac, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +172,7 @@ func preInstallExclusiveLock(t *testing.T, repo *repository.Repository, hostname
 
 	buf := &bytes.Buffer{}
 	require.NoError(t, lock.SerializeToStream(buf))
-	_, err := repo.PutLock(lockID, buf)
+	_, err := repo.PutLock(repo.AppContext(), lockID, buf)
 	require.NoError(t, err)
 	return lockID
 }
@@ -166,7 +180,7 @@ func preInstallExclusiveLock(t *testing.T, repo *repository.Repository, hostname
 // requireLockExists / requireLockGone assert presence/absence in the store.
 func requireLockExists(t *testing.T, repo *repository.Repository, id objects.MAC) {
 	t.Helper()
-	locks, err := repo.GetLocks()
+	locks, err := repo.GetLocks(repo.AppContext())
 	require.NoError(t, err)
 	for _, l := range locks {
 		if l == id {
@@ -178,7 +192,7 @@ func requireLockExists(t *testing.T, repo *repository.Repository, id objects.MAC
 
 func requireLockGone(t *testing.T, repo *repository.Repository, id objects.MAC) {
 	t.Helper()
-	locks, err := repo.GetLocks()
+	locks, err := repo.GetLocks(repo.AppContext())
 	require.NoError(t, err)
 	for _, l := range locks {
 		if l == id {
@@ -340,27 +354,19 @@ func TestColourPassMarksUnreferencedPackfiles(t *testing.T) {
 	require.Equal(t, storeBefore, storePackfiles(t, repo), "store contents must be unchanged within grace period")
 }
 
-func TestColourPassDetectsOrphanInsideGrace(t *testing.T) {
-	// Default 7d grace. Synthetic orphan with a recent footer timestamp is
-	// inside the grace window and must NOT be reported as orphaned (and not
-	// coloured).
+func TestExecuteRebuildsStateBeforeColouring(t *testing.T) {
 	repo, ctx, bufOut, bufErr := freshRepo(t)
 	snap1 := ptesting.GenerateSnapshot(t, repo, simpleFiles(), ptesting.WithName("snap1"))
 	ptesting.GenerateSnapshot(t, repo, extraFiles("safe"), ptesting.WithName("snap2"))
 
-	// Snapshot is deleted but state is NOT yet aware that we removed it.
-	// Calling DeleteSnapshot alone (without RebuildState) leaves the
-	// packfiles still referenced through the live state on disk, but adds
-	// snap1 to ListDeletedSnapShots.  Maintenance.updateCache then triggers
-	// the deleted-snapshot cleanup path.
+	// The caller's state does not know about the deletion: maintenance must
+	// rebuild it from the store once locked, and colour snap1's packfiles.
 	require.NoError(t, repo.DeleteSnapshot(snap1.Header.GetIndexID()))
 
 	status, err, out, _ := runMaintenance(t, ctx, repo, bufOut, bufErr)
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
-	// Without RebuildState, snap1's packfiles are still tracked, but they
-	// are not coloured either because the live state still indexes them.
-	require.Contains(t, out, "Coloured 0 packfiles (0 orphaned)")
+	require.Regexp(t, `maintenance: Coloured [1-9]\d* packfiles \(0 orphaned\) for deletion`, out)
 }
 
 func TestColourThenSweepDeletesAfterRebuild(t *testing.T) {
@@ -373,6 +379,7 @@ func TestColourThenSweepDeletesAfterRebuild(t *testing.T) {
 	bufErr := bytes.NewBuffer(nil)
 	resetEnv(t)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	snap1 := ptesting.GenerateSnapshot(t, repo, simpleFiles(), ptesting.WithName("snap1"))
 	ptesting.GenerateSnapshot(t, repo, extraFiles("survivor"), ptesting.WithName("snap2"))
 
@@ -636,6 +643,7 @@ func graceHumanFormatCase(t *testing.T, gracePeriod, expected string) {
 	bufErr := bytes.NewBuffer(nil)
 	resetEnv(t)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	snap1 := ptesting.GenerateSnapshot(t, repo, simpleFiles(), ptesting.WithName("snap1"))
 	ptesting.GenerateSnapshot(t, repo, extraFiles("p"), ptesting.WithName("snap2"))
 	primeAndDelete(t, ctx, repo, bufOut, bufErr, snap1.Header.GetIndexID())
@@ -671,6 +679,7 @@ func TestExecuteLocklessMode(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	ptesting.GenerateSnapshot(t, repo, simpleFiles())
 
 	preInstallExclusiveLock(t, repo, "someone-else", time.Now())
@@ -687,6 +696,7 @@ func TestExecuteConflictingLockAborts(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	ptesting.GenerateSnapshot(t, repo, simpleFiles())
 
 	storeBefore := storePackfiles(t, repo)
@@ -694,7 +704,7 @@ func TestExecuteConflictingLockAborts(t *testing.T) {
 
 	status, err, _, _ := runMaintenance(t, ctx, repo, bufOut, bufErr)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "can't take exclusive lock")
+	require.Contains(t, err.Error(), "can't take repository lock")
 	require.Equal(t, 1, status)
 
 	// The stranger's lock must remain.
@@ -711,6 +721,7 @@ func TestExecuteStaleLock(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	ptesting.GenerateSnapshot(t, repo, simpleFiles())
 
 	// Place a stale exclusive lock (TTL is 2 * LOCK_REFRESH_RATE = 10m).
@@ -729,9 +740,10 @@ func TestExecuteLockReleasedAfterRun(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	ptesting.GenerateSnapshot(t, repo, simpleFiles())
 
-	beforeLocks, err := repo.GetLocks()
+	beforeLocks, err := repo.GetLocks(repo.AppContext())
 	require.NoError(t, err)
 	require.Empty(t, beforeLocks)
 
@@ -743,7 +755,7 @@ func TestExecuteLockReleasedAfterRun(t *testing.T) {
 	// background goroutine then performs DeleteLock. Poll briefly until the
 	// lock disappears (or fail after ~1s).
 	require.Eventually(t, func() bool {
-		locks, err := repo.GetLocks()
+		locks, err := repo.GetLocks(repo.AppContext())
 		require.NoError(t, err)
 		return len(locks) == 0
 	}, time.Second, 10*time.Millisecond, "maintenance must remove its own lock on exit")
@@ -753,9 +765,9 @@ func TestExecuteLockReleasedAfterRun(t *testing.T) {
 
 func TestUpdateCacheDeletesRemovedSnapshots(t *testing.T) {
 	// First run populates the maintenance cache, second run after deletion
-	// must remove the dead snapshot's entry. We verify it indirectly: a
-	// third run after RebuildState colours those packfiles successfully,
-	// proving the cache no longer references them.
+	// must remove the dead snapshot's entry. We verify it indirectly: that
+	// run colours snap1's packfiles, which a stale cache entry would still
+	// reference.
 	repo, ctx, bufOut, bufErr := freshRepo(t)
 	snap1 := ptesting.GenerateSnapshot(t, repo, simpleFiles(), ptesting.WithName("snap1"))
 	ptesting.GenerateSnapshot(t, repo, extraFiles("alive"), ptesting.WithName("snap2"))
@@ -765,23 +777,15 @@ func TestUpdateCacheDeletesRemovedSnapshots(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
 
-	// Delete snap1 (DeleteSnapshot alone, no RebuildState yet → snap1
-	// surfaces through ListDeletedSnapShots).
 	require.NoError(t, repo.DeleteSnapshot(snap1.Header.GetIndexID()))
 
 	// Second run: updateCache should walk ListDeletedSnapShots and prune
 	// snap1's entry from the maintenance cache.
-	status, err, _, _ = runMaintenance(t, ctx, repo, bufOut, bufErr)
-	require.NoError(t, err)
-	require.Equal(t, 0, status)
-
-	// Now actually rebuild and run a colour pass.
-	require.NoError(t, repo.RebuildState())
 	status, err, out, _ := runMaintenance(t, ctx, repo, bufOut, bufErr)
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
 	require.Regexp(t, `Coloured [1-9]\d* packfiles`, out,
-		"packfiles from deleted snap1 must be coloured for deletion after rebuild")
+		"packfiles from deleted snap1 must be coloured for deletion")
 }
 
 // --- Output safety --------------------------------------------------------
@@ -796,21 +800,22 @@ func injectOrphanPackfile(t *testing.T, repo *repository.Repository) objects.MAC
 	t.Helper()
 	// pick any existing packfile to copy
 	var source objects.MAC
-	for m := range repo.ListPackfiles() {
+	for m, err := range repo.ListPackfiles() {
+		require.NoError(t, err)
 		source = m
 		break
 	}
 	if source == (objects.MAC{}) {
 		t.Fatalf("need at least one existing packfile to clone an orphan from")
 	}
-	rd, err := repo.Store().Get(repo.AppContext(), storage.StorageResourcePackfile, source, nil)
+	rd, err := repo.Store().Get(repo.AppContext(), storage.StorageResourcePackfile, 0, source, nil)
 	require.NoError(t, err)
 	defer rd.Close()
 	raw, err := io.ReadAll(rd)
 	require.NoError(t, err)
 
 	orphan := objects.RandomMAC()
-	_, err = repo.Store().Put(repo.AppContext(), storage.StorageResourcePackfile, orphan, bytes.NewReader(raw))
+	_, err = repo.Store().Put(repo.AppContext(), storage.StorageResourcePackfile, 0, orphan, bytes.NewReader(raw))
 	require.NoError(t, err)
 	return orphan
 }
@@ -841,6 +846,7 @@ func TestColourPassDetectsStorageOnlyOrphanOutsideGrace(t *testing.T) {
 	bufErr := bytes.NewBuffer(nil)
 	resetEnv(t)
 	repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+	startCached(t, ctx, repo)
 	ptesting.GenerateSnapshot(t, repo, simpleFiles())
 	orphan := injectOrphanPackfile(t, repo)
 

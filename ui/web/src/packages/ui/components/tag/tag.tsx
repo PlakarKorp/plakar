@@ -7,8 +7,8 @@ import {
 } from "react-responsive-overflow-list";
 
 import { Icon, IconType, Typography } from "..";
-import { TagVariant, TagRadius, TagSize } from "./tag.constants";
 import { TypographySize } from "../typography/typography.constants";
+import { TagVariant, TagRadius, TagSize } from "./tag.constants";
 
 type TagProps = PropsWithChildren<{
   variant?: (typeof TagVariant)[number];

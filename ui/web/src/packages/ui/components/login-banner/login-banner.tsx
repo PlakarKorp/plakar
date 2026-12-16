@@ -27,7 +27,7 @@ export function LoginBanner({ href, onClick }: LoginBannerProps) {
                 Sign in
               </Link>
             )}{" "}
-            to get access to all features
+            to enable community features
           </Typography>
           <Typography className="text-on-brand" size="xs">
             Magic link or GitHub

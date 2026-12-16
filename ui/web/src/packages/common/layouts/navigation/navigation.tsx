@@ -1,10 +1,10 @@
 import clsx from "clsx";
 import { useRef, useState } from "react";
 
-import { Content, ContentProps } from "./content";
-import { Header } from "./mobile/header";
 import { useBreakpoint } from "../../hooks";
 import { useForceCollapse } from "../../hooks/use-force-collapse";
+import { Content, ContentProps } from "./content";
+import { Header } from "./mobile/header";
 
 export type NavigationProps = Pick<
   ContentProps,
@@ -12,6 +12,7 @@ export type NavigationProps = Pick<
   | "subNavItems"
   | "user"
   | "version"
+  | "onVersionPress"
   | "plan"
   | "isDemo"
   | "controls"
@@ -20,11 +21,18 @@ export type NavigationProps = Pick<
   | "logo"
   | "isOffline"
   | "onQuit"
->;
+  | "slots"
+> & {
+  /** Folds the sidebar, whatever the user chose, to leave room to the page. */
+  isFolded?: boolean;
+};
 
-export function Navigation(contentProps: NavigationProps) {
+export function Navigation({
+  isFolded = false,
+  ...contentProps
+}: NavigationProps) {
   const { isLgUp, isXlUp } = useBreakpoint();
-  const forceCollapse = useForceCollapse();
+  const forceCollapse = useForceCollapse() || isFolded;
 
   const [shouldExpand, setShouldExpand] = useState(true);
   const [shouldHoverExpand, setShouldHoverExpand] = useState(false);
@@ -85,4 +93,8 @@ export function Navigation(contentProps: NavigationProps) {
     </>
   );
 }
-export type { NavigationScopeProps } from "./content";
+export type {
+  NavigationScopeProps,
+  SidebarSlotContext,
+  SidebarSlots,
+} from "./content";

@@ -97,14 +97,17 @@ function Component() {
     columnHelper.accessor("timestamp", {
       id: "created",
       header: () => "Created",
-      meta: { cellClassName: "md:w-42" },
+      meta: { cellClassName: "md:w-42 page-narrow:w-20" },
       cell: (info) => <CreatedCell date={info.getValue()} />,
     }),
     columnHelper.display({
       id: "identifier",
       header: () => "Restore point",
       cell: ({ row: { original: snapshot } }) => (
-        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span
+          data-restore-point={snapshot.identifier.Value}
+          className="flex items-center gap-2 whitespace-nowrap"
+        >
           <Id value={snapshot.identifier.Value} className="text-secondary" />
           <Errors length={snapshot.total.errors} />
         </span>
@@ -113,7 +116,9 @@ function Component() {
     columnHelper.display({
       id: "source",
       header: () => "Source",
-      meta: { cellClassName: "max-w-0 md:min-w-64" },
+      meta: {
+        cellClassName: "max-w-0 md:min-w-64 page-narrow:min-w-48",
+      },
       cell: ({ row: { original: snapshot } }) => {
         const [source, ...others] = snapshot.sources;
         if (!source) return null;
@@ -127,7 +132,7 @@ function Component() {
               as="span"
               size="sm"
               weight="medium"
-              className="shrink-0"
+              className="page-narrow:shrink page-narrow:truncate shrink-0"
             >
               {source.importer.origin}
             </Typography>
@@ -135,7 +140,7 @@ function Component() {
               as="span"
               size="xs"
               monospace
-              className="text-quaternary truncate max-md:hidden"
+              className="text-quaternary page-narrow:hidden truncate max-md:hidden"
             >
               {source.importer.directory.toHumanString()}
             </Typography>
@@ -163,7 +168,9 @@ function Component() {
     }),
     columnHelper.accessor("duration", {
       header: () => <span className="ml-auto">Duration</span>,
-      meta: { cellClassName: "w-20 text-right max-md:hidden" },
+      meta: {
+        cellClassName: "w-20 text-right max-md:hidden page-narrow:hidden",
+      },
       cell: (info) => (
         <Typography as="span" size="sm" className="text-secondary tabular-nums">
           {info.getValue().toShortString()}

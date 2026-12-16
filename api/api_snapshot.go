@@ -586,10 +586,7 @@ func (ui *uiserver) snapshotVFSChunks(w http.ResponseWriter, r *http.Request) er
 // count toward the total.
 func countSearch(ctx context.Context, snap *snapshot.Snapshot, opts snapshot.SearchOpts) (int, map[string]int, error) {
 	opts.Offset, opts.Limit = 0, 0
-	it, err := snap.Search(ctx, &opts)
-	if err != nil {
-		return 0, nil, err
-	}
+	it := snap.Search(ctx, &opts)
 
 	total := 0
 	types := map[string]int{}
@@ -666,10 +663,7 @@ func (ui *uiserver) snapshotVFSSearch(w http.ResponseWriter, r *http.Request) er
 		Items: []*vfs.Entry{},
 	}
 
-	it, err := snap.Search(r.Context(), &searchOpts)
-	if err != nil {
-		return err
-	}
+	it := snap.Search(r.Context(), &searchOpts)
 
 	for entry, err := range it {
 		if err != nil {

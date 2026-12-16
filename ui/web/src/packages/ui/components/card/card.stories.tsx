@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ComponentProps } from "react";
 
-import { Card } from "./card";
 import { Button } from "../button/button";
 import { IllustrationType } from "../illustration/illustration.constants";
 import { StatusDot } from "../status-dot/status-dot";
+import { Tag } from "../tag/tag";
 import { Typography } from "../typography/typography";
+import { Card } from "./card";
 
 type CardStoryArgs = ComponentProps<typeof Card> & {
   title?: string;
@@ -22,8 +23,14 @@ const meta = {
     isCollapsible: false,
     defaultCollapsed: false,
     isError: false,
+    tint: undefined,
   },
   argTypes: {
+    tint: {
+      control: "select",
+      options: [undefined, "accent"],
+      table: { type: { summary: '"accent"' } },
+    },
     className: {
       control: "text",
       table: { type: { summary: "string" } },
@@ -63,11 +70,13 @@ export const WithHeader: Story = {
     isCollapsible = false,
     defaultCollapsed = false,
     isError = false,
+    tint,
   }) => (
     <Card
       isCollapsible={isCollapsible}
       defaultCollapsed={defaultCollapsed}
       isError={isError}
+      tint={tint}
     >
       <Card.Header
         title={title}
@@ -82,6 +91,11 @@ export const WithHeader: Story = {
       </Card.Content>
     </Card>
   ),
+};
+
+export const Tinted: Story = {
+  ...WithHeader,
+  args: { ...WithHeader.args, tint: "accent" },
 };
 
 export const WithFooter: Story = {
@@ -179,6 +193,29 @@ export const WithTitleSuffix: Story = {
           </span>
         }
         description="Shown inline with the title, before the description."
+      />
+      <Card.Content>
+        <p className="text-primary">{content}</p>
+      </Card.Content>
+    </Card>
+  ),
+};
+
+export const TruncatedTitle: Story = {
+  args: {
+    title: "Operations per day across every production inventory",
+    content: "A narrow card keeps its header on one line.",
+  },
+  render: ({ title = "", content = "" }) => (
+    <Card className="w-80">
+      <Card.Header
+        title={title}
+        titleSuffix={
+          <Tag size="sm" variant="default_borderless" leftIcon="clock">
+            7d
+          </Tag>
+        }
+        isTitleTruncated
       />
       <Card.Content>
         <p className="text-primary">{content}</p>

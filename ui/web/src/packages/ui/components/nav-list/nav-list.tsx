@@ -21,7 +21,7 @@ function NavListRoot({ children, ...props }: NavListRootProps) {
   );
 }
 
-export type NavListItemProps = Pick<LinkProps, "href"> & {
+export type NavListItemProps = Pick<LinkProps, "href" | "target"> & {
   icon?: IconType;
   label: ReactNode;
   isSelected?: boolean;
@@ -45,6 +45,7 @@ function NavListItem({
   altText,
   iconNotification,
   href,
+  target,
   onAction,
   className,
   ...props
@@ -61,7 +62,7 @@ function NavListItem({
   }
 
   const sharedClasses = clsx(
-    "flex w-full items-center gap-4 rounded-sm px-3 py-2 outline-0",
+    "flex w-full cursor-pointer items-center gap-4 rounded-sm px-3 py-2 outline-0",
     "hover:bg-accent-tertiary focus-visible:bg-accent-tertiary",
     isSelected
       ? "bg-tertiary text-primary"
@@ -74,6 +75,7 @@ function NavListItem({
       {href ? (
         <Link
           href={href}
+          target={target}
           aria-current={isSelected ? "page" : undefined}
           onPress={onAction}
           className={sharedClasses}
@@ -166,16 +168,18 @@ type ContentProps = Pick<
 
 function Content({ icon, label, altText, iconNotification }: ContentProps) {
   return (
-    <div className="flex flex-1 items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <span className="relative flex items-center justify-center">
-          {icon && <Icon type={icon} size="md" />}
-          {iconNotification && (
-            <div className="absolute -top-1.5 -right-2.5 flex">
-              {iconNotification}
-            </div>
-          )}
-        </span>
+    <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        {(icon || iconNotification) && (
+          <span className="relative flex items-center justify-center">
+            {icon && <Icon type={icon} size="md" />}
+            {iconNotification && (
+              <div className="absolute -top-1.5 -right-2.5 flex">
+                {iconNotification}
+              </div>
+            )}
+          </span>
+        )}
         <Typography as="span" size="sm" weight="medium" className="truncate">
           {label}
         </Typography>
