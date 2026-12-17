@@ -4,15 +4,24 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
+	"github.com/PlakarKorp/kloset/caching"
+	"github.com/PlakarKorp/kloset/connectors/storage"
+	"github.com/PlakarKorp/kloset/logging"
+	"github.com/PlakarKorp/kloset/objects"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
+	"github.com/PlakarKorp/kloset/snapshot/header"
 	"github.com/PlakarKorp/pkg"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/cached"
 	ptesting "github.com/PlakarKorp/plakar/testing"
 	"github.com/stretchr/testify/require"
 )
@@ -37,12 +46,12 @@ func server(t *testing.T, token string) (*http.ServeMux, *repository.Repository,
 	return mux, repo, snap, ctx
 }
 
-func get(t *testing.T, mux *http.ServeMux, url string) *httptest.ResponseRecorder {
+func get(t *testing.T, h http.Handler, url string) *httptest.ResponseRecorder {
 	t.Helper()
 	req, err := http.NewRequest("GET", url, nil)
 	require.NoError(t, err)
 	w := httptest.NewRecorder()
-	mux.ServeHTTP(w, req)
+	h.ServeHTTP(w, req)
 	return w
 }
 
@@ -82,4 +91,49 @@ func attachPkgManager(t *testing.T, ctx *appcontext.AppContext) {
 	mgr, err := pkg.New(backend, &pkg.Options{})
 	require.NoError(t, err)
 	ctx.SetPkgManager(mgr)
+}
+
+// openAsUI opens the store of repo the way main.go does for plakar ui: with
+// a cache directory of its own, whose caches the given constructor opens,
+// and a local state that only cached rebuilds.
+func openAsUI(t *testing.T, repo *repository.Repository, caches func(dir string) caching.Constructor) (*repository.Repository, *appcontext.AppContext) {
+	t.Helper()
+
+	// t.TempDir is too long a path for the socket of cached.
+	cacheDir, err := os.MkdirTemp("", "ui_cache")
+	require.NoError(t, err)
+	t.Cleanup(func() { os.RemoveAll(cacheDir) })
+
+	ctx := appcontext.NewAppContext()
+	ctx.CacheDir = cacheDir
+	ctx.SetCache(caching.NewManager(caches(cacheDir)))
+	ctx.SetLogger(logging.NewLogger(io.Discard, io.Discard))
+	ctx.StoreConfig = map[string]string{"location": "fs://" + repo.Root()}
+
+	store, config, err := storage.Open(ctx.GetInner(), ctx.StoreConfig)
+	require.NoError(t, err)
+	t.Cleanup(func() { store.Close(ctx) })
+	opened, err := repository.NewNoRebuild(ctx.GetInner(), nil, store, config, true)
+	require.NoError(t, err)
+	t.Cleanup(func() { opened.Close() })
+
+	ptesting.StartCached(t, ctx)
+	_, err = cached.RebuildStateFromStore(ctx, opened.Configuration().RepositoryID, ctx.StoreConfig, false)
+	require.NoError(t, err)
+
+	return opened, ctx
+}
+
+// indexOver is a snapshot index over hand-built headers, for what a
+// generated snapshot cannot record. A nil header is a snapshot that cannot
+// be read.
+func indexOver(headers ...*header.Header) *snapshotIndex {
+	fake := newFakeSnapshots(len(headers))
+	idx := fake.index()
+	idx.loader = func() headerLoader {
+		return func(id objects.MAC) (*header.Header, error) {
+			return headers[slices.Index(fake.ids, id)], nil
+		}
+	}
+	return idx
 }
