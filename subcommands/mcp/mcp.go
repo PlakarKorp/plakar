@@ -293,25 +293,11 @@ func (cmd *Mcp) parseListenAddr() error {
 	// could run plakar directly, so a token stays optional there. Any wider
 	// bind puts those tools on the network, and going unauthenticated has to be
 	// spelled out rather than fallen into by leaving a flag off.
-	if cmd.Token == "" && !isLoopbackHost(host) {
+	if cmd.Token == "" && !utils.IsLoopbackHost(host) {
 		return fmt.Errorf("listen on %s exposes the repository beyond this host: "+
 			"set -token, or bind a loopback address such as %s",
 			cmd.ListenAddr, defaultListenAddr)
 	}
 
 	return nil
-}
-
-// isLoopbackHost reports whether binding host only accepts connections from
-// this machine. An unspecified address (an empty host, 0.0.0.0, ::) accepts
-// from anywhere, and a name is not resolved here: neither counts as loopback.
-func isLoopbackHost(host string) bool {
-	if host == "" {
-		return false
-	}
-	ip := net.ParseIP(host)
-	if ip == nil {
-		return strings.EqualFold(host, "localhost")
-	}
-	return ip.IsLoopback()
 }
