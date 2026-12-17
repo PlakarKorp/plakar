@@ -6,7 +6,9 @@ PLAKAR-PKG-CREATE(1) - General Commands Manual
 
 # SYNOPSIS
 
-**plakar&nbsp;pkg&nbsp;build&nbsp;*manifest.yaml*&nbsp;*version*&zwnj;**
+**plakar&nbsp;pkg&nbsp;create**
+\[**-out**&nbsp;*file*]
+*manifest.yaml*&nbsp;*version*
 
 # DESCRIPTION
 
@@ -17,11 +19,21 @@ plakar-pkg-manifest.yaml(5)
 and version.
 
 All the files needed for the plugin need to be already available,
-i.e. executables must be already be built.
+i.e. executables must already be built.
 
 All external files must reside in the same directory as the
 *manifest.yaml*
 or in subdirectories.
+
+The options are as follows:
+
+**-out** *file*
+
+> Write the plugin package to
+> *file*.
+> By default, the package is written to
+> *name\_version\_os\_arch.ptar*
+> in the current directory.
 
 # SEE ALSO
 

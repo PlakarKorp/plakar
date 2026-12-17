@@ -86,7 +86,10 @@ The options are as follows:
 **-to** *directory*
 
 > Specify the base directory to which the files will be restored.
-> If omitted, files are restored to the current working directory.
+> If omitted, a directory named
+> *plakar-YYYYMMDDHHMMSS*
+> is created in the current working directory and the files are
+> restored there.
 
 **-o** *option*=*value*
 
@@ -101,7 +104,8 @@ The **plakar-restore** utility exits&#160;0 on success, and&#160;&gt;0 if an err
 
 # EXAMPLES
 
-Restore all files from a specific snapshot to the current directory:
+Restore all files from a specific snapshot to a new timestamped directory
+in the current directory:
 
 	$ plakar restore abc123
 

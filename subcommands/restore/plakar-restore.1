@@ -66,7 +66,10 @@ If the command exits with a non-zero status, a warning is logged and
 the restore still succeeds.
 .It Fl to Ar directory
 Specify the base directory to which the files will be restored.
-If omitted, files are restored to the current working directory.
+If omitted, a directory named
+.Pa plakar-YYYYMMDDHHMMSS
+is created in the current working directory and the files are
+restored there.
 .It Fl o Ar option Ns No = Ns Ar value
 Can be used to pass extra arguments to the destination connector.
 The given
@@ -89,7 +92,8 @@ recorded in the snapshot.
 .Sh EXIT STATUS
 .Ex -std
 .Sh EXAMPLES
-Restore all files from a specific snapshot to the current directory:
+Restore all files from a specific snapshot to a new timestamped directory
+in the current directory:
 .Bd -literal -offset indent
 $ plakar restore abc123
 .Ed

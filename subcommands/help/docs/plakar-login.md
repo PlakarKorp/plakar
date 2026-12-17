@@ -61,7 +61,7 @@ The options are as follows:
 
 **-status**
 
-> Check wether the user is currently logged in.
+> Check whether the user is currently logged in.
 > This option cannot be used with any other options.
 
 # EXAMPLES

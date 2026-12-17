@@ -9,6 +9,7 @@
 .Op Fl available
 .Op Fl devel
 .Op Fl long
+.Op Fl signers
 .Sh DESCRIPTION
 The
 .Nm plakar pkg show
@@ -23,6 +24,8 @@ show the set of prebuilt packages available for this system.
 Use the integration devel tree.
 .It Fl long
 Show the full package name.
+.It Fl signers
+Show which key signed each installed package.
 .El
 .Sh FILES
 .Bl -tag -width Ds
