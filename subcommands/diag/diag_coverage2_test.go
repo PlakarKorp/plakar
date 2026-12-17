@@ -3,13 +3,16 @@ package diag
 import (
 	"bytes"
 	"encoding/hex"
+	"fmt"
 	"strings"
 	"testing"
 
 	_ "github.com/PlakarKorp/integrations/fs/exporter"
+	"github.com/PlakarKorp/kloset/connectors/storage"
 	"github.com/PlakarKorp/kloset/objects"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/subcommands"
+	ptesting "github.com/PlakarKorp/plakar/testing"
 	"github.com/stretchr/testify/require"
 )
 
@@ -43,6 +46,48 @@ func TestCov2DiagLocksWithLocks(t *testing.T) {
 	require.Contains(t, out, "shared")
 	require.Contains(t, out, "host-excl")
 	require.Contains(t, out, "host-shared")
+}
+
+// An unreadable lock is reported with its ID on stderr, the other locks are
+// still listed, and the command fails.
+func TestCov2DiagLocksUnreadable(t *testing.T) {
+	cases := []struct {
+		name  string
+		plant func(t *testing.T, repo *repository.Repository, id objects.MAC)
+	}{
+		{"junk", func(t *testing.T, repo *repository.Repository, id objects.MAC) {
+			_, err := repo.Store().Put(repo.AppContext(), storage.StorageResourceLock, 0, id,
+				bytes.NewReader([]byte("nineteen junk bytes")))
+			require.NoError(t, err)
+		}},
+		{"bad payload", func(t *testing.T, repo *repository.Repository, id objects.MAC) {
+			_, err := repo.PutLock(repo.AppContext(), id, bytes.NewReader([]byte{0xc1}))
+			require.NoError(t, err)
+		}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bufOut, bufErr := bytes.NewBuffer(nil), bytes.NewBuffer(nil)
+			repo, ctx := ptesting.GenerateRepository(t, bufOut, bufErr, nil)
+
+			badID := objects.MAC{0xCC, 0x03}
+			tc.plant(t, repo, badID)
+
+			good := repository.NewSharedLock("host-good")
+			var buf bytes.Buffer
+			require.NoError(t, good.SerializeToStream(&buf))
+			_, err := repo.PutLock(repo.AppContext(), objects.MAC{0xDD, 0x04}, &buf)
+			require.NoError(t, err)
+
+			status, err := runDiag(t, ctx, repo, []string{"diag", "locks"})
+			require.Error(t, err)
+			require.Equal(t, 1, status)
+			require.Contains(t, bufErr.String(), fmt.Sprintf("lock %x: ", badID))
+			require.Contains(t, bufOut.String(), "host-good")
+			require.NotContains(t, bufOut.String(), fmt.Sprintf("%x", badID))
+		})
+	}
 }
 
 // --- diag state: error branches --------------------------------------------

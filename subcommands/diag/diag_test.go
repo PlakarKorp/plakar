@@ -622,6 +622,7 @@ func TestExecuteCmdDiagLocks(t *testing.T) {
 
 	output := bufOut.String()
 	require.Equal(t, "", strings.Trim(output, "\n"))
+	require.Empty(t, bufErr.String())
 }
 
 func TestExecuteCmdDiagSearch(t *testing.T) {

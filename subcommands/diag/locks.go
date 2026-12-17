@@ -36,16 +36,21 @@ func (cmd *DiagLocks) Execute(ctx *appcontext.AppContext, repo *repository.Repos
 		return 1, err
 	}
 
+	unreadable := 0
 	for _, lockID := range locksID {
 		rd, err := repo.GetLock(repo.AppContext(), lockID)
 		if err != nil {
-			fmt.Fprintf(ctx.Stderr, "Failed to fetch lock %x\n", lockID)
+			fmt.Fprintf(ctx.Stderr, "lock %x: %s\n", lockID, err)
+			unreadable++
+			continue
 		}
 
 		lock, err := repository.NewLockFromStream(rd)
 		rd.Close()
 		if err != nil {
-			fmt.Fprintf(ctx.Stderr, "Failed to deserialize lock %x\n", lockID)
+			fmt.Fprintf(ctx.Stderr, "lock %x: %s\n", lockID, err)
+			unreadable++
+			continue
 		}
 
 		var lockType string
@@ -56,6 +61,10 @@ func (cmd *DiagLocks) Execute(ctx *appcontext.AppContext, repo *repository.Repos
 		}
 
 		fmt.Fprintf(ctx.Stdout, "[%x] Got %s access on %s owner %s\n", lockID, lockType, lock.Timestamp.UTC().Format(time.RFC3339), lock.Hostname)
+	}
+
+	if unreadable > 0 {
+		return 1, fmt.Errorf("%d lock(s) could not be read", unreadable)
 	}
 
 	return 0, nil
