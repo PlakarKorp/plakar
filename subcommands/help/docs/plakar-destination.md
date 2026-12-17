@@ -36,7 +36,7 @@ The subcommands are as follows:
 
 **check** *name*
 
-> Check wether the exporter for the destination identified by
+> Check whether the exporter for the destination identified by
 > *name*
 > is properly configured.
 

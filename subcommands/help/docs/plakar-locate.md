@@ -14,7 +14,7 @@ PLAKAR-LOCATE(1) - General Commands Manual
 
 The
 **plakar locate**
-command search snapshots to find file names matching any of the given
+command searches snapshots to find file names matching any of the given
 *patterns*
 and prints the abbreviated snapshot ID and the full path of the
 matched files.

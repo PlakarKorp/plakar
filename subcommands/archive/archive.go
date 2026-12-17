@@ -37,7 +37,7 @@ func (cmd *Archive) CobraCommand() *cobra.Command {
 		Use: "archive [OPTIONS] [SNAPSHOT[:PATH]]",
 	}
 	c.Flags().StringVar(&cmd.Output, "output", "", "archive pathname")
-	c.Flags().BoolVar(&cmd.Rebase, "rebase", false, "strip pathname when pulling")
+	c.Flags().BoolVar(&cmd.Rebase, "rebase", false, "strip leading path from archived files")
 	c.Flags().StringVar(&cmd.Format, "format", "tarball", "archive format: tar, tarball, zip")
 	return c
 }

@@ -72,7 +72,7 @@ func (cmd *Restore) CobraCommand() *cobra.Command {
 	c.Flags().StringVar(&cmd.OptJob, "job", "", "filter by job")
 	c.Flags().StringVar(&cmd.OptTag, "tag", "", "filter by tag")
 	c.Flags().Var(subcommands.GoValue(utils.NewOptsFlag(cmd.Opts)), "o", "specify extra exporter options")
-	c.Flags().StringVar(&cmd.pullPath, "to", "", "base directory where pull will restore")
+	c.Flags().StringVar(&cmd.pullPath, "to", "", "base directory where files will be restored")
 	c.Flags().StringVar(&cmd.OptPreHook, "pre-hook", "", "shell command to run before restore")
 	c.Flags().StringVar(&cmd.OptPostHook, "post-hook", "", "shell command to run after restore")
 	return c
