@@ -18,6 +18,7 @@ export const IconTypes = [
   "box",
   "box-archive",
   "boxes-stacked",
+  "bug",
   "bullseye",
   "calendar",
   "calendar-plus",
@@ -108,6 +109,7 @@ export const IconTypes = [
   "md-audio-file",
   "md-error",
   "md-file-copy",
+  "md-flag",
   "md-folder",
   "md-folder-zip",
   "md-image",
@@ -124,6 +126,7 @@ export const IconTypes = [
   "network-wired",
   "nfs",
   "not-equal",
+  "o365",
   "openshift",
   "openstack",
   "openwrt",
@@ -163,6 +166,7 @@ export const IconTypes = [
   "snowflake",
   "sort",
   "spinner",
+  "star",
   "stop",
   "success-circle",
   "sun",
@@ -185,6 +189,7 @@ export const IconTypes = [
   "wrench",
   "webdav",
   "vss",
+  "xcp-ng",
 ] as const;
 
 export type IconType = (typeof IconTypes)[number];

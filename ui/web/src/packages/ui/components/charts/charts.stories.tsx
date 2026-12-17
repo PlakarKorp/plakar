@@ -2,10 +2,19 @@ import type { StoryObj } from "@storybook/react-vite";
 import prettyBytes from "pretty-bytes";
 
 import { BytesLineChart } from "./bytes-line-chart";
+import { ChartLegend } from "./chart-legend";
 import { JobsBarChart } from "./jobs-bar-chart";
+import { MultiAxisLineChart } from "./multi-axis-line-chart";
+import {
+  evenTicks,
+  SERIES_ACCENT,
+  SERIES_NEUTRAL,
+} from "./multi-axis-line-chart.utils";
 import { PieChart as PieChartComponent } from "./pie-chart";
 import { RatioBar } from "./ratio-bar";
-import { ResourceLineChart } from "./resource-line-chart";
+import { SegmentBar } from "./segment-bar";
+import { ShareBar } from "./share-bar";
+import { SparkBars } from "./spark-bars";
 import { UsageBar } from "./usage-bar";
 
 const meta = {
@@ -201,19 +210,182 @@ const resourceData = [
   { t: 460, cpu: 14, memory: 255_066_112 },
 ];
 
-export const ResourceChart: StoryObj<
-  typeof ResourceLineChart<"cpu" | "memory">
-> = {
+export const MultiAxisChart: StoryObj<typeof MultiAxisLineChart> = {
   args: {
-    data: resourceData,
-    series: [
-      { key: "cpu", name: "CPU", format: (v) => `${v.toFixed(1)}%` },
-      { key: "memory", name: "Memory", format: prettyBytes },
+    label: "CPU and memory usage over time",
+    times: resourceData.map((d) => d.t),
+    left: {
+      min: 0,
+      max: 100,
+      ticks: evenTicks(0, 25, 4),
+      format: (v) => `${v}%`,
+    },
+    right: {
+      min: 0,
+      max: 320_000_000,
+      ticks: evenTicks(0, 80_000_000, 4),
+      format: (v) => (v === 0 ? "0" : prettyBytes(v)),
+    },
+    lines: [
+      {
+        name: "CPU",
+        color: SERIES_ACCENT,
+        axis: "left",
+        hasArea: true,
+        values: resourceData.map((d) => d.cpu),
+        format: (v) => `${v.toFixed(1)}%`,
+      },
+      {
+        name: "Memory",
+        color: SERIES_NEUTRAL,
+        axis: "right",
+        values: resourceData.map((d) => d.memory),
+        format: prettyBytes,
+      },
     ],
   },
   render: (args) => (
-    <div className="h-60 w-180">
-      <ResourceLineChart {...args} />
+    <div className="w-180">
+      <MultiAxisLineChart {...args} />
     </div>
   ),
+};
+
+const dailyDays = ["11/01", "11/02", "11/03", "11/04", "11/05", "11/06"];
+
+export const MultiAxisChartDaily: StoryObj<typeof MultiAxisLineChart> = {
+  args: {
+    label: "Storage size per day",
+    times: dailyDays.map((_, i) => i),
+    formatTime: (t) => dailyDays[t],
+    timeTicks: [0, 2, 4],
+    left: {
+      min: 0,
+      max: 4_000_000_000,
+      ticks: evenTicks(0, 1_000_000_000, 4),
+      format: (v) => (v === 0 ? "0" : prettyBytes(v)),
+    },
+    lines: [
+      {
+        name: "Storage size",
+        color: SERIES_ACCENT,
+        axis: "left",
+        hasArea: true,
+        values: [
+          undefined,
+          undefined,
+          1_200_000_000,
+          2_100_000_000,
+          2_900_000_000,
+          3_400_000_000,
+        ],
+        format: prettyBytes,
+      },
+    ],
+  },
+  render: (args) => (
+    <div className="w-180">
+      <MultiAxisLineChart {...args} />
+    </div>
+  ),
+};
+
+export const MultiAxisChartLonePoint: StoryObj<typeof MultiAxisLineChart> = {
+  ...MultiAxisChartDaily,
+  args: {
+    ...MultiAxisChartDaily.args,
+    label: "Storage size on the first day of history",
+    lines: [
+      {
+        name: "Storage size",
+        color: SERIES_ACCENT,
+        axis: "left",
+        hasArea: true,
+        values: [
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          3_400_000_000,
+        ],
+        format: prettyBytes,
+      },
+    ],
+  },
+};
+
+export const Sparkline: StoryObj<typeof SparkBars> = {
+  args: {
+    data: [0, 2, 1, 0, 3, 4, 2, 0, 0, 5, 3, 2, 4, 6, 1, 0, 2, 3, 5, 4].map(
+      (value, index) => ({ label: `Day ${index + 1}`, value })
+    ),
+  },
+  render: (args) => (
+    <div className="w-40">
+      <SparkBars {...args} />
+    </div>
+  ),
+};
+
+export const SparklineOutcomes: StoryObj<typeof SparkBars> = {
+  args: {
+    data: [62, 70, 58, 12, 66, 71, 9, 64].map((value, index) => ({
+      label: `Job ${index + 1}`,
+      value,
+      tone: value < 20 ? "error" : "success",
+      tooltip: `Job ${index + 1} · ${value < 20 ? "Failed" : "Succeeded"} · ${value}s`,
+    })),
+  },
+  render: (args) => (
+    <div className="w-40">
+      <SparkBars {...args} />
+    </div>
+  ),
+};
+
+export const Segments: StoryObj<typeof SegmentBar> = {
+  args: {
+    segments: [
+      { label: "Protected", value: 112, className: "bg-success" },
+      { label: "Unprotected", value: 18, className: "bg-warning" },
+      { label: "Excluded", value: 9, className: "bg-chart-muted" },
+    ],
+  },
+  render: (args) => (
+    <div className="w-60">
+      <SegmentBar {...args} />
+    </div>
+  ),
+};
+
+export const SegmentsEmpty: StoryObj<typeof SegmentBar> = {
+  ...Segments,
+  args: {
+    segments: [{ label: "Protected", value: 0, className: "bg-success" }],
+  },
+};
+
+export const Share: StoryObj<typeof ShareBar> = {
+  args: {
+    percent: 72,
+    label: "Resources protected",
+    fillClassName: "bg-success",
+  },
+  render: (args) => (
+    <div className="flex w-60 flex-col gap-3">
+      <ShareBar {...args} />
+      <ShareBar {...args} className="h-4" />
+    </div>
+  ),
+};
+
+export const Legend: StoryObj<typeof ChartLegend> = {
+  args: {
+    items: [
+      { label: "completed", markClassName: "bg-success h-2 w-3" },
+      { label: "failed", markClassName: "bg-error h-2 w-3" },
+      { label: "stored", markClassName: "bg-accent h-1 w-3 rounded-full" },
+    ],
+  },
 };

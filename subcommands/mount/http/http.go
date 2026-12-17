@@ -92,6 +92,9 @@ func ExecuteHTTP(ctx *appcontext.AppContext, repo *repository.Repository, mountp
 			if err != nil {
 				return nil, err
 			}
+			if len(snapshotID) != len(objects.MAC{}) {
+				return nil, fmt.Errorf("invalid snapshot id %q", snapshotID_string)
+			}
 			snap, err := snapshot.Load(repo, objects.MAC(snapshotID))
 			if err != nil {
 				return nil, err
@@ -159,7 +162,7 @@ func NewDynamicSnapshotHandler(list ListFn, open OpenFn) http.Handler {
 
 		snapFS, err := open(r.Context(), snap)
 		if err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
+			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, snapshot.ErrNotFound) {
 				http.NotFound(w, r)
 				return
 			}

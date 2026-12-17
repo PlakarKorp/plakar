@@ -79,21 +79,29 @@ func (cmd *Digest) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 	for _, snapshotPath := range cmd.Targets {
 		snap, pathname, err := locate.OpenSnapshotByPath(repo, snapshotPath)
 		if err != nil {
-			ctx.GetLogger().Error("digest: %s: %s", pathname, err)
+			ctx.GetLogger().Error("digest: %s: %s", snapshotPath, err)
 			errors++
 			continue
 		}
 
 		fs, err := snap.Filesystem()
 		if err != nil {
+			ctx.GetLogger().Error("digest: %s: %s", pathname, err)
+			errors++
 			snap.Close()
 			continue
 		}
 
-		cmd.displayDigests(ctx, fs, repo, snap, pathname)
+		if err = cmd.displayDigests(ctx, fs, repo, snap, pathname); err != nil {
+			ctx.GetLogger().Error("digest: %s: %s", pathname, err)
+			errors++
+		}
 		snap.Close()
 	}
 
+	if errors != 0 {
+		return 1, fmt.Errorf("errors occurred")
+	}
 	return 0, nil
 }
 
@@ -112,7 +120,10 @@ func (cmd *Digest) displayDigests(ctx *appcontext.AppContext, fs *vfs.Filesystem
 		if err != nil {
 			return err
 		}
-		for child := range iter {
+		for child, err := range iter {
+			if err != nil {
+				return err
+			}
 			if err := cmd.displayDigests(ctx, fs, repo, snap, path.Join(pathname, child.Stat().Name())); err != nil {
 				return err
 			}

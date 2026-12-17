@@ -236,6 +236,8 @@ func NewSnapshotReaderURLSigner(ui *uiserver, token string) SnapshotReaderURLSig
 	return SnapshotReaderURLSigner{ui, token}
 }
 
+const signedURLIssuer = "plakar-api"
+
 type SnapshotSignedURLClaims struct {
 	SnapshotID string `json:"snapshot_id"`
 	Path       string `json:"path"`
@@ -279,7 +281,7 @@ func (signer SnapshotReaderURLSigner) Sign(w http.ResponseWriter, r *http.Reques
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(2 * time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(now),
-			Issuer:    "plakar-api",
+			Issuer:    signedURLIssuer,
 		},
 	})
 
@@ -315,7 +317,7 @@ func (signer SnapshotReaderURLSigner) VerifyMiddleware(next http.Handler) http.H
 				return nil, authError(fmt.Sprintf("unexpected signing method: %v", jwtToken.Header["alg"]))
 			}
 			return []byte(signer.token), nil
-		})
+		}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithIssuer(signedURLIssuer))
 
 		if err != nil {
 			if errors.Is(err, jwt.ErrTokenExpired) {
@@ -584,10 +586,7 @@ func (ui *uiserver) snapshotVFSChunks(w http.ResponseWriter, r *http.Request) er
 // count toward the total.
 func countSearch(ctx context.Context, snap *snapshot.Snapshot, opts snapshot.SearchOpts) (int, map[string]int, error) {
 	opts.Offset, opts.Limit = 0, 0
-	it, err := snap.Search(ctx, &opts)
-	if err != nil {
-		return 0, nil, err
-	}
+	it := snap.Search(ctx, &opts)
 
 	total := 0
 	types := map[string]int{}
@@ -664,10 +663,7 @@ func (ui *uiserver) snapshotVFSSearch(w http.ResponseWriter, r *http.Request) er
 		Items: []*vfs.Entry{},
 	}
 
-	it, err := snap.Search(r.Context(), &searchOpts)
-	if err != nil {
-		return err
-	}
+	it := snap.Search(r.Context(), &searchOpts)
 
 	for entry, err := range it {
 		if err != nil {
@@ -838,6 +834,11 @@ func (ui *uiserver) snapshotVFSDownloaderSigned(w http.ResponseWriter, r *http.R
 			Message:  "Signed Link Not Found",
 		}
 	}
+
+	// The id is the only credential on this route (the browser navigates
+	// to it and cannot send the Authorization header), so it is consumed
+	// on first use: a leaked or replayed id is dead once the download starts.
+	downloadSignedUrls.Delete(id)
 
 	snap, err := loadsnap(ui.repository, link.snapshotID)
 	if err != nil {

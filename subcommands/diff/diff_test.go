@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 
 	_ "github.com/PlakarKorp/integrations/fs/exporter"
@@ -139,6 +140,91 @@ func TestDiffDirectoriesRecursive(t *testing.T) {
 	status, err := cmd.Execute(ctx, repo)
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
+}
+
+func TestDiffRecursive(t *testing.T) {
+	local := t.TempDir()
+	cmp := filepath.Join(local, "cmp")
+	locked := filepath.Join(local, "locked")
+	require.NoError(t, os.Mkdir(cmp, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(cmp, "a.txt"), []byte("local\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(cmp, "b.txt"), []byte("local b\n"), 0644))
+	require.NoError(t, os.Mkdir(filepath.Join(cmp, "sub"), 0755))
+	require.NoError(t, os.Mkdir(filepath.Join(cmp, "kind"), 0755))
+	require.NoError(t, os.Mkdir(locked, 0))
+	t.Cleanup(func() { os.Chmod(locked, 0755) })
+
+	// mirror local in the snapshot, parents included
+	var files []ptesting.MockFile
+	for dir := local; dir != "/"; dir = filepath.Dir(dir) {
+		files = append([]ptesting.MockFile{ptesting.NewMockDir(dir[1:])}, files...)
+	}
+	files = append(files,
+		ptesting.NewMockDir(cmp[1:]),
+		ptesting.NewMockFile(cmp[1:]+"/a.txt", 0644, "snapshot\n"),
+		ptesting.NewMockFile(cmp[1:]+"/b.txt", 0644, "snapshot b\n"),
+		ptesting.NewMockDir(cmp[1:]+"/sub"),
+		ptesting.NewMockFile(cmp[1:]+"/kind", 0644, "file\n"),
+		ptesting.NewMockDir(locked[1:]),
+		ptesting.NewMockDir("left"),
+		ptesting.NewMockFile("left/a.txt", 0644, "left\n"),
+		ptesting.NewMockDir("right"),
+		ptesting.NewMockFile("right/a.txt", 0644, "right\n"),
+	)
+
+	tests := []struct {
+		name    string
+		args    func(id string) []string
+		want    []string
+		wantErr string
+	}{
+		{
+			name: "two paths in snapshots",
+			args: func(id string) []string { return []string{id + ":/left", id + ":/right"} },
+			want: []string{"-left\n", "+right\n"},
+		},
+		{
+			name: "snapshot against local filesystem",
+			args: func(id string) []string { return []string{id + ":" + cmp} },
+			want: []string{
+				"-snapshot\n", "+local\n", "-snapshot b\n", "+local b\n",
+				"Common subdirectories: " + cmp + "/sub and " + cmp + "/sub\n",
+				"File type mismatch: " + cmp + "/kind vs " + cmp + "/kind\n",
+			},
+		},
+		{
+			name:    "unreadable local directory",
+			args:    func(id string) []string { return []string{id + ":" + local} },
+			wantErr: "read directory " + locked[1:],
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bufOut := bytes.NewBuffer(nil)
+			repo, ctx := ptesting.GenerateRepository(t, bufOut, bytes.NewBuffer(nil), nil)
+			snap := ptesting.GenerateSnapshot(t, repo, files)
+			defer snap.Close()
+
+			id := hex.EncodeToString(snap.Header.GetIndexShortID())
+			cmd := &Diff{}
+			require.NoError(t, cmd.Parse(ctx, append([]string{"-recursive"}, tt.args(id)...)))
+			status, err := cmd.Execute(ctx, repo)
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				require.Equal(t, 1, status)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, 0, status)
+
+			out := bufOut.String()
+			require.NotContains(t, out, "Only in")
+			for _, w := range tt.want {
+				require.Contains(t, out, w)
+			}
+		})
+	}
 }
 
 func TestDiffMismatchedTypes(t *testing.T) {

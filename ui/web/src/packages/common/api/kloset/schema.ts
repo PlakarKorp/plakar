@@ -1,11 +1,19 @@
 import std_path from "path";
 import z from "zod";
 
-import { Checksum, Date, Duration, Mode, Path, Size } from "../enrich";
+import {
+  Checksum,
+  Date,
+  Duration,
+  Mode,
+  Path,
+  Size,
+  withMailType,
+} from "../enrich";
 import { PaginationParams } from "../pagination";
 
 export const ReadFileParamsSchema = z.object({
-  render: z.enum(["code", "text", "text_styled", "auto"]).optional(),
+  render: z.enum(["code", "text", "text_styled", "auto", "eml"]).optional(),
   download: z.boolean().optional(),
 });
 
@@ -114,8 +122,12 @@ const SummarySchema = z
 // ─── Repository info ──────────────────────────────────────────────────────────
 
 const RepositoryInfoConfigurationSchema = z.object({
+  version: VersionSchema,
   timestamp: z.string().transform(Date),
   repository_id: z.string().transform(Checksum),
+  packfile: z.object({
+    max_size: z.number().transform(Size),
+  }),
   hashing: z
     .object({
       algorithm: z.string(),
@@ -125,6 +137,8 @@ const RepositoryInfoConfigurationSchema = z.object({
   chunking: z
     .object({
       algorithm: z.string(),
+      min_size: z.number().transform(Size),
+      max_size: z.number().transform(Size),
     })
     .nullable(),
   compression: z
@@ -135,6 +149,9 @@ const RepositoryInfoConfigurationSchema = z.object({
   encryption: z
     .object({
       data_algorithm: z.string(),
+      KDF_params: z.object({
+        KDF: z.string(),
+      }),
     })
     .nullable(),
 });
@@ -149,6 +166,7 @@ const RepositoryInfoSnapshotsSchema = z.object({
     .transform((value) => (value < 0 ? null : Size(value))),
   efficiency: z.number().transform((value) => (value < 0 ? null : value)),
   snapshots_per_day: z.array(z.number()),
+  last_snapshot: z.string().transform(Date).nullable(),
 });
 
 export const RepositoryInfoSchema = z.object({
@@ -313,8 +331,15 @@ export type getSnapshotsListFn = (
   props: {
     repository: string | undefined;
     importer?: string;
+    /** Start of the snapshot ID, in hexadecimal. */
+    id?: string;
     pagination: PaginationParams;
     since?: Date;
+    before?: Date;
+    /** Tags a snapshot must all carry. */
+    tags?: string[];
+    /** Part of a source directory. */
+    path?: string;
   },
   init?: RequestInit
 ) => Promise<z.infer<typeof GetRepositorySnapshotsSchema>>;
@@ -382,7 +407,10 @@ export const VFSEntrySchema = z
         (data.parent_path.endsWith("/") ? "" : "/") +
         data.file_info.name
     ),
-    contentType: data.object?.content_type ?? data.content_type ?? "",
+    contentType: withMailType(
+      data.file_info.name,
+      data.object?.content_type ?? data.content_type ?? ""
+    ),
   }));
 
 export type VFSEntryType = z.infer<typeof VFSEntrySchema>;
@@ -391,6 +419,56 @@ export const getSnapshotPathChildrenSchema = z.object({
   total: z.number(),
   items: z.array(VFSEntrySchema),
 });
+
+const MailboxFolderSchema = z.object({
+  kind: z.literal("folder"),
+  path: z.string(),
+  name: z.string(),
+});
+
+const MailboxMailSchema = z
+  .object({
+    kind: z.literal("mail"),
+    path: z.string(),
+    name: z.string(),
+    from_name: z.string().optional(),
+    from_address: z.string().optional(),
+    subject: z.string().optional(),
+    date: z.string().transform(Date).optional(),
+    read: z.boolean().nullable(),
+    flagged: z.boolean(),
+    unreadable: z.boolean().optional(),
+  })
+  .transform((data) => ({
+    kind: data.kind,
+    path: data.path,
+    name: data.name,
+    fromName: data.from_name ?? "",
+    fromAddress: data.from_address ?? "",
+    subject: data.subject ?? "",
+    date: data.date ?? null,
+    read: data.read,
+    flagged: data.flagged,
+    unreadable: data.unreadable ?? false,
+  }));
+
+export const getSnapshotPathMailsSchema = z.object({
+  total: z.number(),
+  mails: z.number(),
+  items: z.array(z.union([MailboxFolderSchema, MailboxMailSchema])),
+});
+
+export type MailboxItemType = z.infer<
+  typeof getSnapshotPathMailsSchema
+>["items"][number];
+
+export type getSnapshotPathMailsFn = (props: {
+  repository: string | undefined;
+  snapshot: string;
+  source: number;
+  path: string;
+  pagination: PaginationParams;
+}) => Promise<z.infer<typeof getSnapshotPathMailsSchema>>;
 
 export type getSnapshotPathChildrenFn = (props: {
   repository: string | undefined;

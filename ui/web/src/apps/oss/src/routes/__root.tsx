@@ -18,7 +18,6 @@ import { RouterProvider as RARouterProvider } from "react-aria-components";
 import { z } from "zod";
 
 import { PlakarAPITokenLocalStorage } from "~/api/plakar/localstorage";
-import { FloatingButton } from "~/components/floating-button/floating-button";
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
@@ -66,7 +65,6 @@ function Component() {
           >
             <Toast />
             <Outlet />
-            <FloatingButton />
           </KlosetAPIContext.Provider>
         </LocalStoragePreviewProvider>
       </ThemeProvider>

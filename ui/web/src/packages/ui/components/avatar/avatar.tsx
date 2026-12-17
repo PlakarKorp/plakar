@@ -1,13 +1,13 @@
 import clsx from "clsx";
 
 import { Icon, IconType, Typography } from "..";
+import Nestor from "../../assets/nestor-default.svg";
 import {
   AvatarShape,
   AvatarSize,
   AvatarStatus,
   AvatarVariant,
 } from "./avatar.constants";
-import Nestor from "../../assets/nestor-default.svg";
 
 function getInitials(text: string): string {
   const words = text.split(" ");
@@ -49,7 +49,11 @@ export function Avatar({
   variant = "brand",
   shape = "circle",
 }: AvatarProps) {
-  const contentColor = variant === "group" ? "text-accent" : "text-on-brand";
+  const contentColor = {
+    brand: "text-avatar",
+    service: "text-avatar-service",
+    group: "text-accent",
+  }[variant];
 
   return (
     <div
@@ -66,8 +70,8 @@ export function Avatar({
           isDisabled
             ? "bg-disable"
             : {
-                brand: "bg-accent",
-                service: "bg-sky-600",
+                brand: "bg-avatar",
+                service: "bg-avatar-service",
                 group: "bg-accent-tertiary",
               }[variant]
         )}

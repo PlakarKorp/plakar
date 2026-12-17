@@ -18,6 +18,7 @@ const INTEGRATION_ICONS: IconType[] = [
   "mssql",
   "mysql",
   "nfs",
+  "o365",
   "openshift",
   "openstack",
   "openwrt",
@@ -33,6 +34,7 @@ const INTEGRATION_ICONS: IconType[] = [
   "vmware",
   "vss",
   "webdav",
+  "xcp-ng",
 ];
 
 function Template({ size }: ComponentProps<typeof Icon>) {

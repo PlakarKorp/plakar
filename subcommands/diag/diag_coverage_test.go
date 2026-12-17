@@ -3,6 +3,7 @@ package diag
 import (
 	"bytes"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -106,10 +107,8 @@ func TestCovDiagBlobSuccess(t *testing.T) {
 
 	lines := stateLines(t, ctx, repo, bufOut)
 
-	// For each blob-type we know how to deserialize, find one index line and
-	// run `diag blob <type> <mac>`. We skip RT_CHUNK success (won't
-	// deserialize from a raw blob, per the brief) and only assert the ones
-	// that decode cleanly.
+	// For each blob type that decodes into a struct, find one index line and
+	// run `diag blob <type> <mac>`, asserting only on those that succeed.
 	wantTypes := map[string]bool{
 		"snapshot":  true,
 		"object":    true,
@@ -171,28 +170,34 @@ func TestCovDiagBlobErrors(t *testing.T) {
 	require.Equal(t, 1, status)
 }
 
-func TestCovDiagBlobChunkErrorPath(t *testing.T) {
+func TestCovDiagBlobChunk(t *testing.T) {
 	repo, snap, ctx, bufOut := covGenSnapshot(t)
 	defer snap.Close()
 
-	lines := stateLines(t, ctx, repo, bufOut)
+	fs, err := snap.Filesystem()
+	require.NoError(t, err)
+	entry, err := fs.GetEntry("/subdir/dummy.txt")
+	require.NoError(t, err)
+	require.Len(t, entry.ResolvedObject.Chunks, 1)
+	mac := entry.ResolvedObject.Chunks[0].ContentMAC
 
-	var chunkMac string
-	for _, line := range lines {
-		fields := strings.Fields(line)
-		if len(fields) >= 2 && fields[0] == "chunk" && len(fields[1]) == 64 {
-			chunkMac = fields[1]
-			break
-		}
-	}
-	require.NotEmpty(t, chunkMac, "expected a chunk index line")
+	bufOut.Reset()
+	status, err := runDiag(t, ctx, repo, []string{"diag", "blob", "chunk", hex.EncodeToString(mac[:])})
+	require.NoError(t, err)
+	require.Equal(t, 0, status)
+	require.Equal(t, "hello dummy", bufOut.String())
 
-	// Per the brief, RT_CHUNK won't deserialize from GetBlobBytes; this drives
-	// the error branch of the RT_CHUNK case (or the GetBlobBytes failure).
-	status, err := runDiag(t, ctx, repo, []string{"diag", "blob", "chunk", chunkMac})
-	require.Error(t, err)
+	ctx.Stdout = failingWriter{}
+	status, err = runDiag(t, ctx, repo, []string{"diag", "blob", "chunk", hex.EncodeToString(mac[:])})
+	require.ErrorIs(t, err, errWrite)
 	require.Equal(t, 1, status)
 }
+
+var errWrite = errors.New("write failed")
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errWrite }
 
 func TestCovDiagBlobParseError(t *testing.T) {
 	_, snap, ctx, _ := covGenSnapshot(t)

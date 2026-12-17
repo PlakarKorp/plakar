@@ -2,7 +2,6 @@ import clsx from "clsx";
 import { ReactNode } from "react";
 import { Button, DialogTrigger } from "react-aria-components";
 
-import { getTabTriggerClassName, TabVariant } from "./tab-trigger";
 import {
   DropdownList,
   DropdownListPopover,
@@ -12,6 +11,7 @@ import { Icon } from "../icon/icon";
 import { IconType } from "../icon/icon.constants";
 import { Tag } from "../tag/tag";
 import { Typography } from "../typography/typography";
+import { getTabTriggerClassName, TabVariant } from "./tab-trigger";
 
 export type TabDropdownProps = DropdownListProps & {
   variant?: TabVariant;

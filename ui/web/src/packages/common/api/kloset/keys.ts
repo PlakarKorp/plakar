@@ -1,5 +1,5 @@
 import type { PaginationParams } from "../pagination";
-import type { SnapshotType, VFSEntryType } from "./schema";
+import type { getSnapshotsListFn, SnapshotType, VFSEntryType } from "./schema";
 
 type SnapshotVFSKeyParams = {
   repository?: string;
@@ -28,18 +28,22 @@ export const klosetKeys = {
 
   snapshotsLists: () => [...klosetKeys.all(), "snapshots.list"] as const,
 
-  snapshotsList: (params: {
-    repository: string | undefined;
-    importer?: string;
-    pagination: PaginationParams;
-    since?: Date;
-  }) => [...klosetKeys.snapshotsLists(), params] as const,
+  snapshotsList: (params: Parameters<getSnapshotsListFn>[0]) =>
+    [...klosetKeys.snapshotsLists(), params] as const,
 
   snapshotGet: (params: { repository: string | undefined; snapshot: string }) =>
     [...klosetKeys.all(), "snapshots.get", params] as const,
 
   snapshotVfs: (params: SnapshotVFSKeyParams) =>
     [...klosetKeys.all(), "snapshots.getVFS", params] as const,
+
+  snapshotMails: (params: {
+    repository: string | undefined;
+    snapshot: string;
+    source: number;
+    path: string;
+    pagination: PaginationParams;
+  }) => [...klosetKeys.all(), "snapshot.mails", params] as const,
 
   snapshotErrors: (params: {
     repository: string | undefined;

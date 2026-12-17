@@ -12,8 +12,6 @@ Back up anything, store anywhere, restore everywhere, with zero-trust encryption
 [![Subscribe on YouTube](https://img.shields.io/badge/YouTube-Subscribe-red?logo=youtube&logoColor=white&style=for-the-badge)](https://www.youtube.com/@PlakarKorp)
 [![Join our Subreddit](https://img.shields.io/badge/Reddit-Join%20r%2Fplakar-orange?logo=reddit&logoColor=white&style=for-the-badge)](https://www.reddit.com/r/plakar/)
 
-[![codecov](https://codecov.io/gh/PlakarKorp/plakar/branch/main/graph/badge.svg)](https://codecov.io/gh/PlakarKorp/plakar)
-
 [Deutsch](https://www.readme-i18n.com/PlakarKorp/plakar?lang=de) |
 [Español](https://www.readme-i18n.com/PlakarKorp/plakar?lang=es) |
 [français](https://www.readme-i18n.com/PlakarKorp/plakar?lang=fr) |
@@ -28,6 +26,8 @@ Back up anything, store anywhere, restore everywhere, with zero-trust encryption
 ## What is Plakar?
 
 Plakar is an open-source backup solution powered by [Kloset](https://www.plakar.io/posts/2025-04-29/kloset-the-immutable-data-store) and [ptar](https://www.plakar.io/posts/2025-06-27/it-doesnt-make-sense-to-wrap-modern-data-in-a-1979-format-introducing-.ptar/). It creates snapshots of your data, stores them in an encrypted and deduplicated store, and lets you inspect, verify, and restore them later.
+
+Plakar has been developed in the open since March 2021. Releases are listed on the [releases page](https://github.com/PlakarKorp/plakar/releases), with notes in [CHANGELOG.md](./CHANGELOG.md).
 
 Plakar stores backups in a [Kloset](https://www.plakar.io/posts/2025-04-29/kloset-the-immutable-data-store), an open-source, immutable data store that enables the implementation of advanced data protection scenarios.
 
@@ -66,6 +66,19 @@ plakar at /var/backups ui
 ```
 
 Prebuilt binaries and a Debian/Ubuntu apt repository are also available: see [Installation](https://www.plakar.io/docs/community/v1.1.0/quickstart/installation/). For a full walkthrough, see the [quickstart guide](https://www.plakar.io/docs/community/v1.1.0/quickstart/first-backup).
+
+## Back up to S3
+
+A store can live directly in any S3-compatible bucket:
+
+```sh
+plakar pkg add s3
+plakar store add mybucket location=s3://<endpoint>/<bucket> access_key=<key-id> secret_access_key=<secret>
+plakar at @mybucket create
+plakar at @mybucket backup /etc
+```
+
+Prebuilt packages need `plakar login`. Without an account, `plakar pkg build s3` builds the open source integration from source. See the [S3 integration page](https://www.plakar.io/docs/community/v1.1.0/integrations/s3/).
 
 ## Installation
 
@@ -109,6 +122,8 @@ plakar pkg add <integration>
 plakar at /var/backups sync to @s3
 ```
 
+**Retention.** `plakar at @mybucket prune -days 7 -per-day 1 -months 12 -per-month 1` keeps one snapshot a day for a week and one a month for a year. It only prints what it would delete until you add `-apply`. `plakar maintenance` then frees the space, after a 7-day delay.
+
 **Scheduled backups.** Plakar does not run as a daemon. To back up on a schedule, run `plakar backup` from a systemd timer or cron. See [Scheduling backups](https://www.plakar.io/docs/community/v1.1.0/guides/setup-scheduler-daily-backups/).
 
 ```sh
@@ -122,6 +137,8 @@ See the [documentation](https://www.plakar.io/docs/community) for the full list 
 ## Documentation
 
 https://www.plakar.io/docs/community
+
+The documentation is versioned per minor release: pages under `v1.1.0` cover every 1.1.x release, including the latest one.
 
 - [Quickstart](https://www.plakar.io/docs/community/v1.1.0/quickstart/first-backup)
 - [Command reference](https://www.plakar.io/docs/community/v1.1.0/references/commands)

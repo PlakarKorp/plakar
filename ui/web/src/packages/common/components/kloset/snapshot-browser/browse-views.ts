@@ -9,6 +9,7 @@ export const BROWSE_VIEW_IDS = [
   "videos",
   "music",
   "documents",
+  "mails",
 ] as const;
 
 export type BrowseViewId = (typeof BROWSE_VIEW_IDS)[number];
@@ -31,7 +32,7 @@ export function isDocumentContentType(contentType: string) {
   return DOCUMENT_TYPES.includes(ContentType(contentType).resolved);
 }
 
-export type ViewerKind = "photo" | "video" | "audio" | "document";
+export type ViewerKind = "photo" | "video" | "audio" | "document" | "email";
 
 export const BROWSE_VIEWS: BrowseView[] = [
   {
@@ -72,12 +73,20 @@ export const BROWSE_VIEWS: BrowseView[] = [
     matches: isDocumentContentType,
     kind: "document",
   },
+  {
+    // Listed by its own endpoint, not by content type: the summary does not
+    // count mails, so browser.tsx fills in its count.
+    id: "mails",
+    name: "Mails",
+    icon: "envelope",
+    matches: () => false,
+  },
 ];
 
 export function viewerKind(contentType: string): ViewerKind | null {
   return (
     BROWSE_VIEWS.find((view) => view.kind && view.matches(contentType))?.kind ??
-    null
+    (ContentType(contentType).resolved === "email" ? "email" : null)
   );
 }
 
@@ -86,35 +95,42 @@ export function getBrowseView(id: BrowseViewId) {
 }
 
 /**
- * Counts the files a directory holds directly, per view, from its summary.
- * Documents are counted from text files only: the summary does not tell PDFs
- * apart from the rest of application/.
+ * Counts the files a directory holds, per view, from its summary: those it
+ * holds directly, or with recursive the whole tree below it. All files always
+ * counts the direct ones, as that view lists the directory itself. Documents
+ * are counted from text files only: the summary does not tell PDFs apart from
+ * the rest of application/.
  */
 export function browseViewCounts(
-  entry: VFSEntryType
+  entry: VFSEntryType,
+  recursive = false
 ): Record<BrowseViewId, number> {
-  const directory = entry.summary?.directory;
+  const counted = recursive ? entry.summary?.Total : entry.summary?.directory;
   return {
-    all: directory?.files ?? 0,
-    photos: directory?.MIME_image ?? 0,
-    videos: directory?.MIME_video ?? 0,
-    music: directory?.MIME_audio ?? 0,
-    documents: directory?.MIME_text ?? 0,
+    all: entry.summary?.directory.files ?? 0,
+    photos: counted?.MIME_image ?? 0,
+    videos: counted?.MIME_video ?? 0,
+    music: counted?.MIME_audio ?? 0,
+    documents: counted?.MIME_text ?? 0,
+    mails: 0,
   };
 }
 
 /**
- * Lists the views a directory surely has nothing for. Documents only count as
- * empty without any text or application/ file, where PDFs and JSON live.
+ * Lists the views a directory surely has nothing for, in itself or below: a
+ * kind it only holds in subfolders stays open, to browse with them included.
+ * Documents only count as empty without any text or application/ file, where
+ * PDFs and JSON live.
  */
 export function emptyBrowseViews(entry: VFSEntryType): Set<BrowseViewId> {
-  const directory = entry.summary?.directory;
-  const counts = browseViewCounts(entry);
+  const directory = entry.summary?.Total;
+  const counts = browseViewCounts(entry, true);
   const mayHoldDocuments =
     (directory?.MIME_text ?? 0) + (directory?.MIME_application ?? 0) > 0;
   return new Set(
     BROWSE_VIEW_IDS.filter((id) =>
-      id === "all"
+      // The summary does not count mails: browser.tsx decides on that view.
+      id === "all" || id === "mails"
         ? false
         : id === "documents"
           ? !mayHoldDocuments
@@ -139,6 +155,7 @@ export function searchViewCounts(
     videos: count("videos"),
     music: count("music"),
     documents: count("documents"),
+    mails: 0,
   };
 }
 
@@ -146,7 +163,9 @@ export function emptySearchViews(
   counts: Record<BrowseViewId, number>
 ): Set<BrowseViewId> {
   return new Set(
-    BROWSE_VIEW_IDS.filter((id) => id !== "all" && counts[id] === 0)
+    BROWSE_VIEW_IDS.filter(
+      (id) => id !== "all" && id !== "mails" && counts[id] === 0
+    )
   );
 }
 

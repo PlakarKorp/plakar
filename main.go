@@ -56,6 +56,7 @@ import (
 	_ "github.com/PlakarKorp/plakar/subcommands/login"
 	_ "github.com/PlakarKorp/plakar/subcommands/ls"
 	_ "github.com/PlakarKorp/plakar/subcommands/maintenance"
+	_ "github.com/PlakarKorp/plakar/subcommands/mcp"
 	_ "github.com/PlakarKorp/plakar/subcommands/mount"
 	_ "github.com/PlakarKorp/plakar/subcommands/pkg"
 	_ "github.com/PlakarKorp/plakar/subcommands/prune"
@@ -238,11 +239,24 @@ func entryPoint() int {
 	}
 
 	// The command is resolved before the renderer, which it gets a say in.
-	cmd, _, args := subcommands.Resolve(root, cmdArgs)
+	cmd, cmdPath, args := subcommands.Resolve(root, cmdArgs)
 	if cmd == nil {
 		fmt.Fprintf(os.Stderr, "%s: command not found: %s\n", progName(), cmdArgs[0])
 		return 1
 	}
+
+	if c := cmd.CobraCommand(); c != nil {
+		// matches subcommands.ParseCobra()
+		c.Flags().SetInterspersed(false)
+		if subcommands.HasHelpOpt(c.Flags(), args) {
+			if err := subcommands.SubcommandUsage(os.Stdout, root, cmdPath); err != nil {
+				fmt.Fprintf(os.Stderr, "%s: %s\n", progName(), err)
+				return 1
+			}
+			return 0
+		}
+	}
+
 	if cmd.GetFlags()&subcommands.Quiet != 0 {
 		opt_quiet = true
 	}
@@ -336,11 +350,11 @@ func entryPoint() int {
 	runtime.GOMAXPROCS(opt_cpuCount)
 
 	if opt_maxConcurrency == 0 {
+		opt_maxConcurrency = opt_cpuCount
+	}
+	if opt_maxConcurrency <= 0 {
 		fmt.Fprintf(os.Stderr, "%s: invalid -concurrency value %d\n", progName(), opt_maxConcurrency)
 		return 1
-	}
-	if opt_maxConcurrency == -1 {
-		opt_maxConcurrency = opt_cpuCount
 	}
 
 	if opt_cpuProfile != "" {
@@ -362,7 +376,7 @@ func entryPoint() int {
 		data, err := os.ReadFile(opt_keyfile)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s: could not read key file: %s\n", progName(), err)
-			return 1
+			return exitcodes.AuthFailure
 		}
 		secretFromKeyfile = strings.TrimSuffix(string(data), "\n")
 	}
@@ -419,7 +433,7 @@ func entryPoint() int {
 	passphrase, err := getPassphraseFromEnv(ctx, storeConfig)
 	if err != nil {
 		logger.Stderr("%s: %s\n", progName(), err)
-		return 1
+		return exitcodes.AuthFailure
 	}
 	if passphrase != "" {
 		ctx.KeyFromFile = passphrase
@@ -508,8 +522,10 @@ func entryPoint() int {
 
 	// If we are working on a repo, rebuild the state.
 	if cmd.GetFlags()&subcommands.BeforeRepositoryOpen == 0 && cmd.GetFlags()&subcommands.BeforeRepositoryWithStorage == 0 {
-		_, err = cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, storeConfig, false)
-		if err == nil {
+		status, err = cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, storeConfig, false)
+		if err != nil {
+			err = fmt.Errorf("failed to rebuild state: %w", err)
+		} else {
 			status, err = task.RunCommand(ctx, cmd, repo, "@agentless")
 		}
 	} else {
@@ -523,10 +539,9 @@ func entryPoint() int {
 			err = context.Cause(ctx)
 		}
 
-		logger.Printf("%s: %s\n", progName(), utils.SanitizeText(err.Error()))
+		logger.Stderr("%s: %s\n", progName(), utils.SanitizeText(err.Error()))
 		if errors.Is(err, cached.ErrWrongVersion) {
-			logger.Stderr("To stop the current cached, run:")
-			logger.Stderr("\t$ plakar cached stop")
+			logger.Stderr("Wait for cached teardown and retry.")
 		}
 	}
 
@@ -604,7 +619,11 @@ func getPassphraseFromEnv(ctx *appcontext.AppContext, params map[string]string) 
 
 	if cmd, ok := params["passphrase_cmd"]; ok {
 		delete(params, "passphrase_cmd")
-		return utils.GetPassphraseFromCommand(cmd)
+		pass, err := utils.GetPassphraseFromCommand(cmd)
+		if err != nil {
+			return "", fmt.Errorf("passphrase_cmd: %w", err)
+		}
+		return pass, nil
 	}
 
 	if pass, ok := os.LookupEnv("PLAKAR_PASSPHRASE"); ok {

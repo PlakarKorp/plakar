@@ -1,6 +1,11 @@
-import { Button, Card, Feed, EmptyList } from "@plakar-ui/ui/components";
+import {
+  Card,
+  EmptyList,
+  Icon,
+  Skeleton,
+  Typography,
+} from "@plakar-ui/ui/components";
 import { useQuery } from "@tanstack/react-query";
-import { ComponentProps } from "react";
 
 import { listReportingReportsQueryOptions } from "~/api/reporting/queries";
 
@@ -27,37 +32,47 @@ export function CardAlerting({ repositoryId }: CardReportsProps) {
     FAILURE: "close",
     unknown: "cloud",
   } as const;
-  const status = {
-    OK: "success",
-    WARNING: "warning",
-    FAILURE: "error",
-    unknown: "default",
+  const iconClasses = {
+    OK: "text-success",
+    WARNING: "text-warning",
+    FAILURE: "text-error",
+    unknown: "text-tertiary",
   } as const;
-  const isAuthenticated = query.data?.__type !== "unauthenticated";
-  const button = !isAuthenticated
-    ? ({
-        children: "Sign in to view",
-        href: {
-          to: "/login",
-        },
-        rightIcon: "arrow-up-right",
-      } as ComponentProps<typeof Button>)
-    : ({
-        children: "View all",
-        href: {
-          to: "/alerting",
-        },
-        rightIcon: "arrow-up-right",
-      } as ComponentProps<typeof Button>);
+  const statusLabels = {
+    OK: "Success",
+    WARNING: "Warning",
+    FAILURE: "Failure",
+    unknown: "Unknown status",
+  } as const;
+
+  // Alerting needs an account: signed out, the dashboard has no such card.
+  if (query.data?.__type === "unauthenticated") {
+    return null;
+  }
 
   return (
     <Card>
-      <Card.Header title="Latest alerting reports" buttonProps={button} />
+      <Card.Header
+        title="Latest alerting reports"
+        buttonProps={{
+          children: "View all",
+          href: {
+            to: "/alerting",
+          },
+          rightIcon: "arrow-up-right",
+        }}
+      />
 
       <Card.Content>
-        <Feed loading={query.isPending}>
+        <div className="flex flex-col">
+          {query.isPending &&
+            [0, 1, 2, 3, 4].map((row) => (
+              <Skeleton key={row} variant="text" size="sm" className="my-2" />
+            ))}
+
           {query.error && (
             <EmptyList
+              size="sm"
               illustrationType="sad"
               title="Unable to load the latest alerting reports"
               description={query.error.message}
@@ -72,23 +87,9 @@ export function CardAlerting({ repositoryId }: CardReportsProps) {
           )}
 
           {query.isSuccess &&
-            (query.data.__type === "unauthenticated" ? (
+            (query.data.items.length === 0 ? (
               <EmptyList
-                illustrationType="emperor"
-                title="Sign in to enable Alerts"
-                description="Get notified when backups, restores, checks, or maintenance tasks complete or fail."
-                actions={[
-                  {
-                    children: "Sign in",
-                    href: {
-                      to: "/login",
-                    },
-                    variant: "primary",
-                  },
-                ]}
-              />
-            ) : query.data.items.length === 0 ? (
-              <EmptyList
+                size="sm"
                 illustrationType="waving"
                 title="You don't have any alerting reports yet"
                 description="Enable alerting to start receiving reports automatically
@@ -96,18 +97,44 @@ export function CardAlerting({ repositoryId }: CardReportsProps) {
                   tasks."
               />
             ) : (
-              query.data.items.map((report) => (
-                <Feed.Item
-                  key={report.id}
-                  icon={icons[report.report_task.status]}
-                  status={status[report.report_task.status]}
-                  title={report.report_task.type.HumanString}
-                  description={report.report_task.error_message || "Success"}
-                  alt={report.timestamp.relativeToNow()}
-                />
-              ))
+              <ol>
+                {query.data.items.map((report) => (
+                  <li
+                    key={report.id}
+                    className="flex h-8 min-w-0 items-center gap-2.5"
+                  >
+                    <Icon
+                      type={icons[report.report_task.status]}
+                      size="sm"
+                      className={iconClasses[report.report_task.status]}
+                    />
+                    <Typography
+                      as="span"
+                      size="sm"
+                      className="text-primary shrink-0 capitalize"
+                    >
+                      {report.report_task.type.HumanString}
+                    </Typography>
+                    <Typography
+                      as="span"
+                      size="sm"
+                      className="text-tertiary min-w-0 flex-1 truncate"
+                    >
+                      {report.report_task.error_message ||
+                        statusLabels[report.report_task.status]}
+                    </Typography>
+                    <Typography
+                      as="span"
+                      size="xs"
+                      className="text-tertiary shrink-0"
+                    >
+                      {report.timestamp.relativeToNow()}
+                    </Typography>
+                  </li>
+                ))}
+              </ol>
             ))}
-        </Feed>
+        </div>
       </Card.Content>
     </Card>
   );

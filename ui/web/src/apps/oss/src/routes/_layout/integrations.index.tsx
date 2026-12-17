@@ -1,50 +1,47 @@
 import { RepositoryInfoQueryOptions } from "@plakar-ui/common/api/kloset";
+import {
+  IntegrationPagedGrid,
+  IntegrationShelf,
+  IntegrationsFilters,
+  ReviewUpdatesButton,
+  ReviewUpdatesModal,
+  sumCounts,
+  useIntegrationCounts,
+} from "@plakar-ui/common/components";
 import { Main } from "@plakar-ui/common/layouts";
 import { createPaginationSearchSchema } from "@plakar-ui/common/utils";
-import { EmptyList, Pagination, Spinner } from "@plakar-ui/ui/components";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { EmptyList } from "@plakar-ui/ui/components";
 import { createFileRoute } from "@tanstack/react-router";
-import clsx from "clsx";
+import { useState } from "react";
 import { z } from "zod";
 
-import { listIntegrationsQueryOptions } from "~/api/integrations/queries";
+import { useInstallIntegration } from "~/api/integrations/mutations";
 import {
   IntegrationInstallationStatusFilterSchema,
+  IntegrationType,
   IntegrationTypeSchema,
 } from "~/api/integrations/schema";
-import { OssApiToCard } from "~/components/integration-card/field-mapping";
 import { IntegrationAlertLoginRequired } from "~/components/integration-card/integration-alert-login-required";
-import { IntegrationCardAdapter } from "~/components/integration-card/integration-card-adapter";
-import { IntegrationsFilters } from "~/components/integration-card/integrations.filters";
+import { integrationCatalog } from "~/components/integration-card/integration-catalog";
 import { useAuthentication } from "~/hooks/use-authentication";
 
+const COUNTED_STATUSES = IntegrationInstallationStatusFilterSchema.options;
+
+const TYPE_ITEMS: Array<{ id: IntegrationType; label: string }> = [
+  { id: "storage", label: "Storage" },
+  { id: "source", label: "Source" },
+  { id: "destination", label: "Destination" },
+];
+
 export const Route = createFileRoute("/_layout/integrations/")({
-  validateSearch: createPaginationSearchSchema(30).extend({
-    search: z.string().catch("").default(""),
-    types: z.array(IntegrationTypeSchema).optional(),
-    installation_status: IntegrationInstallationStatusFilterSchema.optional(),
-  }),
-
-  loaderDeps: ({ search }) => {
-    return {
-      page: search.page,
-      per_page: search.per_page,
-      search: search.search,
-      types: search.types,
-      installation_status: search.installation_status,
-    };
-  },
-
-  loader: async ({ context, deps }) => {
-    context.queryClient.prefetchQuery(
-      listIntegrationsQueryOptions({
-        page: deps.page,
-        perPage: deps.per_page,
-        search: deps.search,
-        types: deps.types,
-        installationStatus: deps.installation_status,
-      })
-    );
+  validateSearch: createPaginationSearchSchema()
+    .pick({ page: true })
+    .extend({
+      search: z.string().catch("").default(""),
+      types: z.array(IntegrationTypeSchema).optional(),
+      installation_status: IntegrationInstallationStatusFilterSchema.optional(),
+    }),
+  loader: async ({ context }) => {
     return context.queryClient.ensureQueryData(
       RepositoryInfoQueryOptions(context.klosetAPI, { repository: undefined })
     );
@@ -54,45 +51,61 @@ export const Route = createFileRoute("/_layout/integrations/")({
 
 function RouteComponent() {
   const search = Route.useSearch();
-
   const repositoryInfo = Route.useLoaderData();
-
+  const navigate = Route.useNavigate();
   const { isAuthenticated } = useAuthentication();
-  const query = useQuery({
-    ...listIntegrationsQueryOptions({
-      page: search.page,
-      perPage: search.per_page,
-      search: search.search,
-      types: search.types,
-      installationStatus: search.installation_status,
-    }),
-    placeholderData: keepPreviousData,
-  });
-  const integrations = query.data?.items ?? [];
-  const total = query.data?.total ?? 0;
+  const installDisabled = !isAuthenticated;
+  const catalog = integrationCatalog(installDisabled);
+  const install = useInstallIntegration();
+  const [isReviewOpen, setIsReviewOpen] = useState(false);
 
-  const hasActiveFilters =
+  const status = search.installation_status;
+  const filters = { search: search.search, types: search.types };
+  const counts = useIntegrationCounts(catalog, COUNTED_STATUSES, filters);
+  const installedCount = sumCounts(
+    counts.byStatus.installed,
+    counts.byStatus["built-in"]
+  );
+  const allCount = sumCounts(installedCount, counts.byStatus["not-installed"]);
+  const shownCount =
+    status === undefined
+      ? allCount
+      : status === "installed"
+        ? installedCount
+        : counts.byStatus[status];
+  const upgradableCount = counts.byStatus.upgradable;
+
+  const isFiltered =
     search.search !== "" ||
     (search.types !== undefined && search.types.length > 0) ||
-    search.installation_status !== undefined;
+    status !== undefined;
 
-  const highlightedTypes = search.types?.map((t) => OssApiToCard[t]);
+  const isAll = status === undefined;
+  const isInstalledView = status === "installed" || status === "upgradable";
+  const showBuiltIn = isAll || status === "installed" || status === "built-in";
+  const showAvailable = isAll || status === "not-installed";
 
-  const navigate = Route.useNavigate();
+  const reviewUpdates = !!upgradableCount && (
+    <ReviewUpdatesButton
+      count={upgradableCount}
+      isDisabled={installDisabled}
+      onPress={() => setIsReviewOpen(true)}
+    />
+  );
 
-  const onPrev =
-    search.page > 0
-      ? () => {
-          navigate({ search: (prev) => ({ ...prev, page: search.page - 1 }) });
-        }
-      : undefined;
+  const pagination = {
+    catalog,
+    ...filters,
+    page: search.page,
+    onPageChange: (page: number) =>
+      navigate({ search: (previous) => ({ ...previous, page }) }),
+  };
 
-  const onNext =
-    (search.page + 1) * search.per_page < total
-      ? () => {
-          navigate({ search: (prev) => ({ ...prev, page: search.page + 1 }) });
-        }
-      : undefined;
+  const updateSearch = (patch: Partial<typeof search>) =>
+    navigate({
+      search: (previous) => ({ ...previous, page: 0, ...patch }),
+      replace: true,
+    });
 
   return (
     <Main
@@ -101,81 +114,126 @@ function RouteComponent() {
       title="Integrations"
       description="Extend Plakar with integrations."
     >
-      {query.isError ? (
-        <EmptyList
-          illustrationType="sad"
-          title="Failed to load integrations"
-          description={query.error?.message}
-          actions={[
+      <div className="flex flex-col gap-6">
+        {!isAuthenticated && (
+          <IntegrationAlertLoginRequired
+            os={repositoryInfo.item.os}
+            arch={repositoryInfo.item.arch}
+          />
+        )}
+        <IntegrationsFilters
+          search={search.search}
+          onSearchChange={(value) => updateSearch({ search: value })}
+          status={status}
+          allCount={allCount}
+          statusItems={[
             {
-              children: "Retry",
-              onPress: () => query.refetch(),
-              variant: "secondary",
+              id: "installed",
+              label: "Installed",
+              count: installedCount,
+              dot: "success",
+            },
+            {
+              id: "upgradable",
+              label: "Updates available",
+              count: upgradableCount,
+              dot: "warning",
+            },
+            {
+              id: "not-installed",
+              label: "Not installed",
+              count: counts.byStatus["not-installed"],
             },
           ]}
+          onStatusChange={(installation_status) =>
+            updateSearch({ installation_status })
+          }
+          types={search.types}
+          typeItems={TYPE_ITEMS}
+          onTypesChange={(types) => updateSearch({ types })}
+          shown={shownCount}
+          total={counts.unfiltered}
+          onClear={
+            isFiltered
+              ? () =>
+                  updateSearch({
+                    search: "",
+                    types: undefined,
+                    installation_status: undefined,
+                  })
+              : undefined
+          }
         />
-      ) : (
-        <div className="flex flex-col gap-6">
-          {!isAuthenticated && (
-            <IntegrationAlertLoginRequired
-              os={repositoryInfo.item.os}
-              arch={repositoryInfo.item.arch}
-            />
-          )}
-          <IntegrationsFilters />
-          {query.isPending ? (
-            <Spinner />
-          ) : query.isSuccess && total === 0 ? (
-            hasActiveFilters ? (
-              <EmptyList
-                title="No integrations match your filters"
-                description="Try adjusting the search or clearing filters."
-                illustrationType="juggles_nuts"
-              />
-            ) : (
-              <EmptyList
-                title="No integrations found"
-                description="Here, you should see all the integrations available for Plakar. Unfortunately, there are none at the moment."
-                illustrationType="juggles_nuts"
-              />
-            )
-          ) : (
-            <>
-              <div
-                className={clsx(
-                  "grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3",
-                  query.isFetching && "animate-pulse"
-                )}
-              >
-                {integrations.map((integration) => (
-                  <IntegrationCardAdapter
-                    key={integration.id}
-                    integration={integration}
-                    documentationProps={{
-                      href: {
-                        to: "/integrations/$integrationId",
-                        params: { integrationId: integration.id },
-                      },
-                    }}
-                    installDisabled={!isAuthenticated}
-                    highlightedTypes={highlightedTypes}
-                  />
-                ))}
-              </div>
 
-              <Pagination
-                currentPage={search.page}
-                total={{
-                  count: total,
-                  perPage: search.per_page,
-                }}
-                onPrev={onPrev}
-                onNext={onNext}
+        {shownCount === 0 ? (
+          <EmptyList
+            size="sm"
+            title={
+              isFiltered
+                ? "No integrations match your filters"
+                : "No integrations found"
+            }
+            description={
+              isFiltered
+                ? "Try adjusting the search or clearing filters."
+                : "Here, you should see all the integrations available for Plakar. Unfortunately, there are none at the moment."
+            }
+            illustrationType="juggles_nuts"
+          />
+        ) : (
+          <>
+            {isAll && (
+              <IntegrationShelf
+                catalog={catalog}
+                title="Installed"
+                status="installed"
+                action={reviewUpdates}
+                {...filters}
               />
-            </>
-          )}
-        </div>
-      )}
+            )}
+            {isInstalledView && (
+              <IntegrationPagedGrid
+                title={
+                  status === "upgradable" ? "Updates available" : "Installed"
+                }
+                status={status}
+                action={reviewUpdates}
+                {...pagination}
+              />
+            )}
+            {showBuiltIn && (
+              <IntegrationShelf
+                catalog={catalog}
+                title="Built-in"
+                status="built-in"
+                isHiddenWhileLoading
+                {...filters}
+              />
+            )}
+            {showAvailable && (
+              <IntegrationPagedGrid
+                title="Available"
+                status="not-installed"
+                {...pagination}
+              />
+            )}
+          </>
+        )}
+        {isReviewOpen && (
+          <ReviewUpdatesModal
+            catalog={catalog}
+            upgradableStatus="upgradable"
+            onUpdate={async (integration) => {
+              await install.mutateAsync({
+                integrationId: integration.id,
+                version: integration.latest_version,
+              });
+            }}
+            onClose={() => setIsReviewOpen(false)}
+            {...filters}
+          />
+        )}
+      </div>
     </Main>
   );
 }

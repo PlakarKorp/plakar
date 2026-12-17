@@ -298,7 +298,7 @@ func dispatchSubcommand(ctx *appcontext.AppContext, cmd string, subcmd string, a
 			if err := store.Ping(ctx); err != nil {
 				return err
 			}
-			fmt.Println("configuration OK")
+			fmt.Fprintln(ctx.Stdout, "configuration OK")
 
 		case "source":
 			cfg, ok := ctx.Config.GetSource(name)
@@ -313,7 +313,7 @@ func dispatchSubcommand(ctx *appcontext.AppContext, cmd string, subcmd string, a
 			if err := imp.Ping(ctx); err != nil {
 				return err
 			}
-			fmt.Println("configuration OK")
+			fmt.Fprintln(ctx.Stdout, "configuration OK")
 
 		case "destination":
 			cfg, ok := ctx.Config.GetDestination(name)
@@ -328,7 +328,7 @@ func dispatchSubcommand(ctx *appcontext.AppContext, cmd string, subcmd string, a
 			if err := exp.Ping(ctx); err != nil {
 				return err
 			}
-			fmt.Println("configuration OK")
+			fmt.Fprintln(ctx.Stdout, "configuration OK")
 		}
 
 		return nil
