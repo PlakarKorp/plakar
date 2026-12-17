@@ -81,7 +81,7 @@ func startHTTP(t *testing.T, ctx *appcontext.AppContext, repo *repository.Reposi
 	}
 	done := make(chan result, 1)
 	go func() {
-		status, err := ExecuteHTTP(ctx, repo, "http://"+addr, locate.NewDefaultLocateOptions(), nil)
+		status, err := ExecuteHTTP(ctx, repo, "http://"+addr, locate.NewDefaultLocateOptions(), nil, "")
 		done <- result{status, err}
 	}()
 	t.Cleanup(func() {
