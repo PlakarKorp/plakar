@@ -165,7 +165,7 @@ func TestIsLoopbackHost(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.host, func(t *testing.T) {
-			require.Equal(t, tt.want, IsLoopbackHost(tt.host))
+			require.Equal(t, tt.want, IsLoopbackHost(t.Context(), tt.host))
 		})
 	}
 }
