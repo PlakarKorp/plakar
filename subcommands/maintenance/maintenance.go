@@ -17,7 +17,6 @@
 package maintenance
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"strconv"
@@ -29,6 +28,7 @@ import (
 	"github.com/PlakarKorp/kloset/resources"
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/cached"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/spf13/cobra"
 	"golang.org/x/sync/errgroup"
@@ -71,18 +71,18 @@ func (cmd *Maintenance) updateCache(ctx *appcontext.AppContext, cache *caching.M
 
 	for snapshotID, err := range cmd.repository.ListSnapshots() {
 		if err != nil {
-			return err
+			return fmt.Errorf("list snapshots: %w", err)
 		}
 		wg.Go(func() error {
 			snapshot, err := snapshot.Load(cmd.repository, snapshotID)
 			if err != nil {
-				return err
+				return fmt.Errorf("load snapshot %x: %w", snapshotID, err)
 			}
 			defer snapshot.Close()
 
 			ok, err := cache.HasSnapshot(snapshotID)
 			if err != nil {
-				return err
+				return fmt.Errorf("check cache for snapshot %x: %w", snapshotID, err)
 			}
 
 			if ok {
@@ -91,20 +91,20 @@ func (cmd *Maintenance) updateCache(ctx *appcontext.AppContext, cache *caching.M
 
 			iter, err := snapshot.ListPackfiles()
 			if err != nil {
-				return err
+				return fmt.Errorf("list packfiles for snapshot %x: %w", snapshotID, err)
 			}
 
 			for packfile, err := range iter {
 				if err != nil {
-					return err
+					return fmt.Errorf("iterate on packfiles for snapshot %x: %w", snapshotID, err)
 				}
 
 				if err := ctx.Err(); err != nil {
-					return err
+					return fmt.Errorf("interrupted iterating on packfiles for snapshot %x: %w", snapshotID, err)
 				}
 
 				if err := cache.PutPackfile(snapshotID, packfile); err != nil {
-					return err
+					return fmt.Errorf("write packfile %x to cache for snapshot %x: %w", packfile, snapshotID, err)
 				}
 			}
 
@@ -336,6 +336,8 @@ func (cmd *Maintenance) Execute(ctx *appcontext.AppContext, repo *repository.Rep
 
 	cmd.repository = repo
 
+	lockless, _ := strconv.ParseBool(os.Getenv("PLAKAR_LOCKLESS"))
+
 	// This need to be configurable per repo, but we don't have a mechanism yet (comes in a PR soon!)
 	duration, err := time.ParseDuration(os.Getenv("PLAKAR_GRACEPERIOD"))
 	if err != nil {
@@ -343,13 +345,27 @@ func (cmd *Maintenance) Execute(ctx *appcontext.AppContext, repo *repository.Rep
 	}
 
 	cmd.cutoff = time.Now().Add(-duration)
+	repo.NoStateToLocalDisk = true
 
 	cmd.maintenanceID = objects.RandomMAC()
-	done, err := cmd.Lock()
-	if err != nil {
+
+	if !lockless {
+		lock, err := repo.LockExclusive(cmd.maintenanceID)
+		if err != nil {
+			return 1, err
+		}
+
+		defer func() {
+			if err := lock.Unlock(); err != nil {
+				fmt.Fprintf(ctx.Stderr, "failed to release lock %x (%s), you might need to remove it manually\n", cmd.maintenanceID, err)
+			}
+		}()
+	}
+
+	if _, err := cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, ctx.StoreConfig, false); err != nil {
+		fmt.Fprintf(ctx.Stderr, "maintenance: Failed to rebuild state from store %s\n", err)
 		return 1, err
 	}
-	defer cmd.Unlock(done)
 
 	cache, err := repo.AppContext().GetCache().Maintenance(repo.Configuration().RepositoryID)
 	if err != nil {
@@ -373,100 +389,4 @@ func (cmd *Maintenance) Execute(ctx *appcontext.AppContext, repo *repository.Rep
 	}
 
 	return 0, nil
-}
-
-func (cmd *Maintenance) Lock() (chan bool, error) {
-	lockless, _ := strconv.ParseBool(os.Getenv("PLAKAR_LOCKLESS"))
-	lockDone := make(chan bool)
-	if lockless {
-		return lockDone, nil
-	}
-
-	cmd.repository.NoStateToLocalDisk = true
-	lock := repository.NewExclusiveLock(cmd.repository.AppContext().Hostname)
-
-	buffer := &bytes.Buffer{}
-	err := lock.SerializeToStream(buffer)
-	if err != nil {
-		return nil, err
-	}
-
-	_, err = cmd.repository.PutLock(cmd.maintenanceID, buffer)
-	if err != nil {
-		return nil, err
-	}
-
-	// We installed the lock, now let's see if there is a conflicting exclusive lock or not.
-	locksID, err := cmd.repository.GetLocks()
-	if err != nil {
-		// We still need to delete it, and we need to do so manually.
-		cmd.repository.DeleteLock(cmd.maintenanceID)
-		return nil, err
-	}
-
-	for _, lockID := range locksID {
-		if lockID == cmd.maintenanceID {
-			continue
-		}
-
-		rd, err := cmd.repository.GetLock(lockID)
-		if err != nil {
-			cmd.repository.DeleteLock(cmd.maintenanceID)
-			return nil, err
-		}
-
-		lock, err := repository.NewLockFromStream(rd)
-		rd.Close()
-		if err != nil {
-			cmd.repository.DeleteLock(cmd.maintenanceID)
-			return nil, err
-		}
-
-		/* Kick out stale locks */
-		if lock.IsStale() {
-			err := cmd.repository.DeleteLock(lockID)
-			if err != nil {
-				cmd.repository.DeleteLock(cmd.maintenanceID)
-				return nil, err
-			}
-
-			continue
-		}
-
-		// There is a lock in place, we need to abort.
-		err = cmd.repository.DeleteLock(cmd.maintenanceID)
-		if err != nil {
-			return nil, err
-		}
-
-		return nil, fmt.Errorf("can't take exclusive lock, repository is already locked")
-	}
-
-	// The following bit is a "ping" mechanism, Lock() is a bit badly named at this point,
-	// we are just refreshing the existing lock so that the watchdog doesn't removes us.
-	go func() {
-		for {
-			select {
-			case <-lockDone:
-				cmd.repository.DeleteLock(cmd.maintenanceID)
-				return
-			case <-time.After(repository.LOCK_REFRESH_RATE):
-				lock := repository.NewExclusiveLock(cmd.repository.AppContext().Hostname)
-
-				buffer := &bytes.Buffer{}
-
-				// We ignore errors here on purpose, it's tough to handle them
-				// correctly, and if they happen we will be ripped by the
-				// watchdog anyway.
-				lock.SerializeToStream(buffer)
-				cmd.repository.PutLock(cmd.maintenanceID, buffer)
-			}
-		}
-	}()
-
-	return lockDone, nil
-}
-
-func (cmd *Maintenance) Unlock(ping chan bool) {
-	close(ping)
 }

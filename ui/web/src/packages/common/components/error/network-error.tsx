@@ -1,8 +1,8 @@
 import { Alert, Button, Terminal } from "@plakar-ui/ui/components";
 import { ReactNode } from "react";
 
-import { Error } from "./error";
 import { APINetworkError } from "../../api/errors";
+import { Error } from "./error";
 
 type NetworkErrorProps = {
   url?: string;

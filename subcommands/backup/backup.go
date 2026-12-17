@@ -22,15 +22,16 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/PlakarKorp/integration-sdk/location"
 	"github.com/PlakarKorp/kloset/connectors"
 	"github.com/PlakarKorp/kloset/connectors/importer"
 	"github.com/PlakarKorp/kloset/events"
 	"github.com/PlakarKorp/kloset/exclude"
 	"github.com/PlakarKorp/kloset/locate"
-	"github.com/PlakarKorp/kloset/location"
 	"github.com/PlakarKorp/kloset/objects"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
@@ -130,7 +131,12 @@ func (cmd *Backup) CobraCommand() *cobra.Command {
 	c.Flags().BoolVar(&cmd.NoXattr, "no-xattr", false, "do not back up extended attributes")
 	c.Flags().StringVar(&cmd.Cache, "cache", "vfs", "path to store vfs cache, 'no' for uncached and 'vfs' for the default in memory cache")
 	c.Flags().BoolVar(&cmd.NoProgress, "no-progress", false, "do not display progress")
-	c.Flags().Var(subcommands.GoValue(locate.NewTimeFlag(&cmd.ForcedTimestamp)), "force-timestamp", "force a timestamp")
+	c.Flags().Func("force-timestamp", "force a timestamp", func(s string) error {
+		if s == "" {
+			return fmt.Errorf("empty timestamp")
+		}
+		return locate.NewTimeFlag(&cmd.ForcedTimestamp).Set(s)
+	})
 	return c
 }
 
@@ -203,6 +209,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 	emitter := repo.Emitter("import")
 	defer emitter.Close()
 
+	lockless, _ := strconv.ParseBool(os.Getenv("PLAKAR_LOCKLESS"))
 	opts := &snapshot.BuilderOptions{
 		Name:           cmd.Name,
 		Tags:           cmd.Tags,
@@ -211,6 +218,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 		Environment:    cmd.Environment,
 		Perimeter:      cmd.Perimeter,
 		NoXattr:        cmd.NoXattr,
+		NoLock:         lockless,
 		StateRefresher: stateRefresher(ctx, repo),
 	}
 
@@ -329,10 +337,6 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 			return 1, err, objects.NilMac, nil
 		}
 
-		if err := source.SetExcludes(cmd.Excludes); err != nil {
-			return 1, err, objects.MAC{}, nil
-		}
-
 		if cmd.DryRun {
 			if err := dryrun(ctx, source, emitter); err != nil {
 				return 1, err, objects.MAC{}, nil
@@ -383,10 +387,6 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 				return 1, err, objects.NilMac, nil
 			}
 
-			if err := source.SetExcludes(cmd.Excludes); err != nil {
-				return 1, err, objects.MAC{}, nil
-			}
-
 			go func() {
 				fsSummary := statistics(ctx, source)
 				emitter.FilesystemSummary(
@@ -419,7 +419,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 	if cmd.OptCheck {
 		_, err := cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, ctx.StoreConfig, false)
 		if err != nil {
-			return 1, fmt.Errorf("failed to rebuild state %w", err), objects.MAC{}, nil
+			return 1, fmt.Errorf("failed to rebuild state: %w", err), objects.MAC{}, nil
 		}
 
 		checkOptions := &snapshot.CheckOptions{
@@ -512,7 +512,7 @@ func progress(ctx *appcontext.AppContext, imp importer.Importer, fn func(<-chan 
 		close(retch)
 	}()
 
-	err := imp.Import(ctx, records, results)
+	_, err := imp.Import(ctx, records, results)
 	<-retch
 	return err
 }
@@ -524,18 +524,7 @@ func dryrun(ctx *appcontext.AppContext, source *snapshot.Source, emitter *events
 			for record := range records {
 				ack(record, results)
 
-				var (
-					pathname = record.Pathname
-					isDir    = false
-				)
-
-				if record.Err == nil && record.FileInfo.Lmode.IsDir() {
-					isDir = true
-				}
-
-				if source.GetExcludes().IsExcluded(pathname, isDir) {
-					continue
-				}
+				pathname := record.Pathname
 
 				emitter.Path(pathname)
 				switch {
@@ -614,19 +603,6 @@ func statistics(ctx *appcontext.AppContext, source *snapshot.Source) FilesystemS
 		progress(ctx, imp, func(records <-chan *connectors.Record, results chan<- *connectors.Result) {
 			for record := range records {
 				ack(record, results)
-
-				var (
-					pathname = record.Pathname
-					isDir    = false
-				)
-
-				if record.Err == nil && record.FileInfo.Lmode.IsDir() {
-					isDir = true
-				}
-
-				if source.GetExcludes().IsExcluded(pathname, isDir) {
-					continue
-				}
 
 				switch {
 				case record.Err != nil:

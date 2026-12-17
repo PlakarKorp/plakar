@@ -4,6 +4,7 @@ import (
 	"github.com/PlakarKorp/kloset/objects"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/exitcodes"
 	"github.com/PlakarKorp/plakar/reporting"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/subcommands/backup"
@@ -62,6 +63,12 @@ func RunCommand(ctx *appcontext.AppContext, cmd subcommands.Subcommand, repo *re
 		status, err = cmd.Execute(ctx, repo)
 	}
 
+	// An error is a failure even when the command forgot to say so;
+	// otherwise the report would record the task as done.
+	if err != nil && status == 0 {
+		status = exitcodes.Failure
+	}
+
 	if status == 0 {
 		if warning != nil {
 			report.TaskWarning("warning: %s", warning)
@@ -70,6 +77,8 @@ func RunCommand(ctx *appcontext.AppContext, cmd subcommands.Subcommand, repo *re
 		}
 	} else if err != nil {
 		report.TaskFailed(0, "error: %s", err)
+	} else {
+		report.TaskFailed(0, "exit status %d", status)
 	}
 
 	reporter.StopAndWait()

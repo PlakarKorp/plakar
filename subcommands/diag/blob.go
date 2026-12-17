@@ -84,12 +84,10 @@ func (cmd *DiagBlob) Execute(ctx *appcontext.AppContext, repo *repository.Reposi
 		fmt.Fprintf(ctx.Stdout, "%+v\n", obj)
 
 	case resources.RT_CHUNK:
-		chunk, err := objects.NewChunkFromBytes(buf)
-		if err != nil {
-			return 1, fmt.Errorf("failed to deserialize %s %x: %w",
-				blobtype, mac, err)
+		// A chunk is raw data, not a serialized object.
+		if _, err := ctx.Stdout.Write(buf); err != nil {
+			return 1, fmt.Errorf("failed to write %s %x: %w", blobtype, mac, err)
 		}
-		fmt.Fprintf(ctx.Stdout, "%+v\n", chunk)
 
 	case resources.RT_VFS_ENTRY:
 		entry, err := vfs.EntryFromBytes(buf)

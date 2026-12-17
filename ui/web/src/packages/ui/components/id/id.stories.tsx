@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ComponentProps } from "react";
 
-import { Id } from "./id";
 import { TypographySizes } from "../typography/typography.constants";
+import { Id } from "./id";
 
 type IdStoryArgs = ComponentProps<typeof Id>;
 
@@ -36,4 +36,19 @@ export const Default: Story = {
     value: "720de028-0000-0000-0000-000000000000",
     noTruncate: false,
   },
+};
+
+export const CopyButtonOnRowHover: Story = {
+  args: {
+    value: "720de028-0000-0000-0000-000000000000",
+    copyButtonVisibility: "on-row-hover",
+  },
+  decorators: [
+    (Story) => (
+      <div className="group/row hover:bg-primary-hover flex items-center gap-4 p-3">
+        <span>Hover the row</span>
+        <Story />
+      </div>
+    ),
+  ],
 };

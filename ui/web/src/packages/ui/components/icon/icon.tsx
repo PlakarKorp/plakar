@@ -88,6 +88,7 @@ import {
   FaArrowUpFromBracket,
   FaFileLines,
   FaWaveSquare,
+  FaStar,
   FaStop,
   FaCalendarPlus,
   FaArrowUp,
@@ -123,6 +124,7 @@ import {
   FaMagnifyingGlassPlus,
   FaWandMagicSparkles,
   FaGauge,
+  FaBug,
   FaBullseye,
   FaLink,
   FaLinkSlash,
@@ -152,6 +154,7 @@ import {
   MdAudioFile,
   MdVideoFile,
   MdFileCopy,
+  MdFlag,
   MdFolderZip,
   MdPictureAsPdf,
   MdVpnKeyOff,
@@ -172,6 +175,7 @@ import { MSADLogoIcon } from "./custom/msad-logo";
 import { MSSQLLogoIcon } from "./custom/mssql-logo";
 import { MySQLLogoIcon } from "./custom/mysql-logo";
 import { NFSLogoIcon } from "./custom/nfs-logo";
+import { O365LogoIcon } from "./custom/o365-logo";
 import { OpenShiftLogoIcon } from "./custom/openshift-logo";
 import { OpenStackLogoIcon } from "./custom/openstack-logo";
 import { OpenWrtLogoIcon } from "./custom/openwrt-logo";
@@ -189,6 +193,7 @@ import { VaultLogoIcon } from "./custom/vault-logo";
 import { VMwareLogoIcon } from "./custom/vmware-logo";
 import { VSSLogoIcon } from "./custom/vss-logo";
 import { WebDAVLogoIcon } from "./custom/webdav-logo";
+import { XcpNgLogoIcon } from "./custom/xcp-ng-logo";
 import { IconSize, IconType } from "./icon.constants";
 import { getIconSizeClassName } from "./utils";
 
@@ -240,6 +245,7 @@ const ICONS: Record<IconType, ComponentType<IconGlyphProps>> = {
   box: FaBox,
   "box-archive": FaBoxArchive,
   "boxes-stacked": FaBoxesStacked,
+  bug: FaBug,
   bullseye: FaBullseye,
   calendar: FaCalendar,
   "calendar-plus": FaCalendarPlus,
@@ -322,6 +328,7 @@ const ICONS: Record<IconType, ComponentType<IconGlyphProps>> = {
   "md-audio-file": MdAudioFile,
   "md-error": MdError,
   "md-file-copy": MdFileCopy,
+  "md-flag": MdFlag,
   "md-folder": MdFolder,
   "md-folder-zip": MdFolderZip,
   "md-image": MdImage,
@@ -359,6 +366,7 @@ const ICONS: Record<IconType, ComponentType<IconGlyphProps>> = {
   snowflake: FaSnowflake,
   sort: FaSort,
   spinner: FaSpinner,
+  star: FaStar,
   stop: FaStop,
   "success-circle": FaCircleCheck,
   sun: FaSun,
@@ -396,6 +404,7 @@ const ICONS: Record<IconType, ComponentType<IconGlyphProps>> = {
   mssql: MSSQLLogoIcon,
   mysql: MySQLLogoIcon,
   nfs: NFSLogoIcon,
+  o365: O365LogoIcon,
   openshift: OpenShiftLogoIcon,
   openstack: OpenStackLogoIcon,
   openwrt: OpenWrtLogoIcon,
@@ -411,6 +420,7 @@ const ICONS: Record<IconType, ComponentType<IconGlyphProps>> = {
   vmware: VMwareLogoIcon,
   vss: VSSLogoIcon,
   webdav: WebDAVLogoIcon,
+  "xcp-ng": XcpNgLogoIcon,
 };
 
 export function Icon({ type, size, className, ...otherProps }: IconProps) {

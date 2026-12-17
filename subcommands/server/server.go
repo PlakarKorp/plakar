@@ -17,14 +17,17 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/server/httpd"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 func init() {
@@ -47,6 +50,10 @@ func (cmd *Server) Parse(ctx *appcontext.AppContext, args []string) error {
 		return err
 	}
 
+	if (cmd.Cert == "") != (cmd.Key == "") {
+		return errors.New("-cert and -key must be given together")
+	}
+
 	cmd.RepositorySecret = ctx.GetSecret()
 	cmd.NoDelete = !cmd.allowDelete
 
@@ -62,6 +69,7 @@ type Server struct {
 	Key        string
 
 	allowDelete bool
+	tokenFlag   *pflag.Flag
 }
 
 func (cmd *Server) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
@@ -78,8 +86,10 @@ func (cmd *Server) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 	token := os.Getenv("PLAKAR_SERVER_TOKEN")
 
 	server := &http.Server{
-		Addr:    cmd.ListenAddr,
-		Handler: httpd.Logging(httpd.Auth(token, mux)),
+		Addr:              cmd.ListenAddr,
+		Handler:           httpd.Logging(httpd.Auth(token, mux)),
+		ReadHeaderTimeout: 10 * time.Second,
+		MaxHeaderBytes:    64 << 10,
 	}
 	go func() {
 		<-ctx.Done()
@@ -93,7 +103,7 @@ func (cmd *Server) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 		err = server.ListenAndServe()
 	}
 
-	if err != nil {
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return 1, err
 	}
 	return 0, nil

@@ -37,6 +37,8 @@ The options are as follows:
 > Set the
 > 'Access-Control-Allow-Origin'
 > HTTP headers to allow the UI to be accessed from any origin.
+> It cannot be combined with
+> **-no-auth**.
 
 **-no-auth**
 
@@ -55,16 +57,74 @@ The options are as follows:
 **-cert** *path*
 
 > Path to a full certificate file in PEM format.
-> If both
-> **-cert**
-> and
-> **-key**
-> are provided, the server will expect https connections.
-> If one or both are missing, the server will fall back to http.
+> Must be used together with
+> **-key**;
+> the server then only accepts https connections.
 
 **-key** *path*
 
 > Path to a certificate private key file in PEM format.
+> Must be used together with
+> **-cert**.
+
+# ENVIRONMENT
+
+`PLAKAR_UI_TOKEN`
+
+> Authentication token to use instead of generating a random one at
+> each start.
+> Ignored when
+> **-no-auth**
+> is given.
+
+The UI serves a chat assistant when the environment names a model
+provider.
+The assistant answers questions about the repository by driving the
+model through the read-only tools of
+plakar-mcp(1).
+With a hosted provider, snapshot metadata and file contents the
+assistant reads are sent to that provider, but only for a message
+someone sent it; with a local server nothing leaves the machine.
+Anyone who can reach the UI can use the assistant, and so the
+credentials behind it.
+
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`
+
+> The key of a hosted provider.
+> Setting one enables the assistant with that provider, the first of
+> these when several are set.
+
+`PLAKAR_ASSISTANT_PROVIDER`
+
+> The provider to use:
+> **anthropic**,
+> **openai**,
+> **gemini**,
+> **lmstudio**,
+> **ollama**
+> or
+> **openai-compatible**
+> for any other server speaking the chat completions API.
+> The local servers and
+> **openai-compatible**
+> have to be named here, as they need no key.
+
+`PLAKAR_ASSISTANT_MODEL`
+
+> The model to talk to.
+> Required with every provider but
+> **anthropic**,
+> which has a default.
+
+`PLAKAR_ASSISTANT_URL`
+
+> The base URL of the provider's API, in place of its usual one.
+> Required with
+> **openai-compatible**.
+
+`PLAKAR_ASSISTANT_API_KEY`
+
+> The key to send, in place of the provider's own variable above.
 
 # EXIT STATUS
 

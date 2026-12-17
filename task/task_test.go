@@ -30,6 +30,9 @@ func init() {
 func newRepoWithSnapshot(t *testing.T) (*appcontext.AppContext, *repository.Repository) {
 	t.Helper()
 	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
+	// maintenance rebuilds the state through cached.
+	ctx.StoreConfig = map[string]string{"location": repo.Root()}
+	ptesting.StartCached(t, ctx)
 	snap := ptesting.GenerateSnapshot(t, repo, []ptesting.MockFile{
 		ptesting.NewMockDir("subdir"),
 		ptesting.NewMockFile("subdir/dummy.txt", 0644, "hello dummy"),

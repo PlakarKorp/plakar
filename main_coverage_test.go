@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PlakarKorp/plakar/exitcodes"
 	ptesting "github.com/PlakarKorp/plakar/testing"
+	"github.com/PlakarKorp/plakar/utils"
 	"github.com/stretchr/testify/require"
 )
 
@@ -26,10 +28,11 @@ func runEntryPoint(t *testing.T, args ...string) (status int, stdout, stderr str
 
 	// Hermetic directories.
 	base := t.TempDir()
+	cacheHome := shortCacheDir(t)
 	for _, kv := range [][2]string{
 		{"HOME", base},
 		{"XDG_CONFIG_HOME", filepath.Join(base, "config")},
-		{"XDG_CACHE_HOME", filepath.Join(base, "cache")},
+		{"XDG_CACHE_HOME", cacheHome},
 		{"XDG_DATA_HOME", filepath.Join(base, "data")},
 		{"TERM", "dumb"},          // force stdio renderer, no TUI
 		{"PLAKAR_REPOSITORY", ""}, // don't inherit a real repo
@@ -37,6 +40,8 @@ func runEntryPoint(t *testing.T, args ...string) (status int, stdout, stderr str
 	} {
 		t.Setenv(kv[0], kv[1])
 	}
+	// The test binary cannot be spawned as cached: stand one in.
+	startFakeCached(t, filepath.Join(cacheHome, "plakar"), utils.GetVersion())
 
 	// Save and restore global process state.
 	oldArgs := os.Args
@@ -128,9 +133,28 @@ func TestEntryPoint_BadCPUValue(t *testing.T) {
 }
 
 func TestEntryPoint_BadConcurrencyValue(t *testing.T) {
-	status, _, stderr := runEntryPoint(t, "-concurrency", "0", "version")
-	require.Equal(t, 1, status)
-	require.Contains(t, stderr, "invalid -concurrency value")
+	// 0 is the only non-positive value accepted: it means "use the CPU
+	// count". Every negative value must be refused before it reaches kloset.
+	for _, v := range []string{"-1", "-2", "-5", "-1000"} {
+		t.Run(v, func(t *testing.T) {
+			status, _, stderr := runEntryPoint(t, "-concurrency", v, "version")
+			require.Equal(t, 1, status)
+			require.Contains(t, stderr, "invalid -concurrency value "+v)
+		})
+	}
+}
+
+func TestEntryPoint_ConcurrencyDefaultsToCPUCount(t *testing.T) {
+	for name, args := range map[string][]string{
+		"flag omitted": {"version"},
+		"explicit 0":   {"-concurrency", "0", "version"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status, _, stderr := runEntryPoint(t, args...)
+			require.Equal(t, 0, status)
+			require.NotContains(t, stderr, "invalid -concurrency value")
+		})
+	}
 }
 
 func TestEntryPoint_UnknownCommand(t *testing.T) {
@@ -143,7 +167,7 @@ func TestEntryPoint_UnknownCommand(t *testing.T) {
 
 func TestEntryPoint_MissingKeyfile(t *testing.T) {
 	status, _, stderr := runEntryPoint(t, "-keyfile", "/no/such/keyfile", "version")
-	require.Equal(t, 1, status)
+	require.Equal(t, exitcodes.AuthFailure, status)
 	require.Contains(t, stderr, "could not read key file")
 }
 

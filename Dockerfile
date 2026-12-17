@@ -6,7 +6,8 @@
 #       docker run -v plakar-cache:/home/plakar/.cache/plakar ...
 #
 # Stage 1: Shared runtime base
-FROM alpine:3.23 AS runtime-base
+# alpine tag v3.24.4
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime-base
 
 # CA certificates for HTTPS connections to remote repositories and plakar.io
 RUN apk add --no-cache ca-certificates
@@ -25,7 +26,7 @@ ARG TARGETPLATFORM
 COPY ${TARGETPLATFORM}/plakar /usr/local/bin/plakar
 
 # Stage 3: Build from source for manual Docker builds
-FROM golang:1.26-alpine AS builder
+FROM golang:1.26-alpine@sha256:a2012b4a1d1f9f7e9f44e0d39b805a901e856b1dd80b4e6ee4338db547050308 AS builder
 
 WORKDIR /src
 

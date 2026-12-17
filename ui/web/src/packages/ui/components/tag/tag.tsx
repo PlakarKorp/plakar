@@ -7,8 +7,8 @@ import {
 } from "react-responsive-overflow-list";
 
 import { Icon, IconType, Typography } from "..";
-import { TagVariant, TagRadius, TagSize } from "./tag.constants";
 import { TypographySize } from "../typography/typography.constants";
+import { TagVariant, TagRadius, TagSize } from "./tag.constants";
 
 type TagProps = PropsWithChildren<{
   variant?: (typeof TagVariant)[number];
@@ -53,8 +53,25 @@ export function Tag({
           blue_borderless:
             "bg-accent-tertiary text-accent border-background-accent-tertiary",
           green: "border-success bg-success-tertiary text-success",
+          green_borderless:
+            "bg-success-tertiary text-success border-background-success-tertiary",
           yellow: "border-warning bg-warning-tertiary text-warning",
+          yellow_borderless:
+            "bg-warning-tertiary text-warning border-background-warning-tertiary",
           red: "border-error bg-error-tertiary text-error",
+          soft_success:
+            "border-status-success/20 bg-status-success-wash text-status-success-ink",
+          soft_error:
+            "border-status-error/20 bg-status-error-wash text-status-error-ink",
+          soft_cancel:
+            "border-status-cancel/20 bg-status-cancel-wash text-status-cancel",
+          task_backup:
+            "border-task-backup/20 bg-task-backup-bg text-task-backup",
+          task_restore:
+            "border-task-restore/20 bg-task-restore-bg text-task-restore",
+          task_sync: "border-task-sync/20 bg-task-sync-bg text-task-sync",
+          task_check: "border-task-check/20 bg-task-check-bg text-task-check",
+          task_prune: "border-task-prune/20 bg-task-prune-bg text-task-prune",
           transparent: "border-secondary text-secondary",
           source: "border-source bg-source-accent text-on-brand",
           source_secondary: "bg-source-tertiary text-source border-source",

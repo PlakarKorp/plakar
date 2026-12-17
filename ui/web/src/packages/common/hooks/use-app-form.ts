@@ -1,6 +1,5 @@
 import { createFormHook } from "@tanstack/react-form";
 
-import { fieldContext, formContext } from "./form-context";
 import {
   AsyncSelectField,
   CheckboxField,
@@ -21,8 +20,10 @@ import {
   TagsField,
   TextAreaField,
   TextField,
+  TimeField,
   ToggleField,
 } from "../components/form";
+import { fieldContext, formContext } from "./form-context";
 
 export const { useAppForm, withFieldGroup, withForm } = createFormHook({
   fieldContext,
@@ -45,6 +46,7 @@ export const { useAppForm, withFieldGroup, withForm } = createFormHook({
     TagsField,
     TextAreaField,
     TextField,
+    TimeField,
     ToggleField,
   },
   formComponents: {

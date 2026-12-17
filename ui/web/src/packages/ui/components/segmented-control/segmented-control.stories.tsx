@@ -90,9 +90,8 @@ export const TwoSegments: Story = {
   },
 };
 
-export const Accent: Story = {
+export const WithCounts: Story = {
   args: {
-    variant: "accent",
     selectedId: "all",
     ariaLabel: "Policy",
     items: [
@@ -100,6 +99,20 @@ export const Accent: Story = {
       { id: "covered", label: "Covered by a policy", count: 8, dot: "success" },
       { id: "not_covered", label: "Not covered", count: 3, dot: "warning" },
       { id: "excluded", label: "Excluded", count: 0 },
+    ],
+  },
+};
+
+export const WithColouredDots: Story = {
+  args: {
+    selectedId: "all",
+    ariaLabel: "Tiers",
+    items: [
+      { id: "all", label: "All" },
+      { id: "hours", label: "Hours", dotClassName: "bg-rose-500" },
+      { id: "days", label: "Days", dotClassName: "bg-violet-500" },
+      { id: "months", label: "Months", dotClassName: "bg-emerald-500" },
+      { id: "years", label: "Years", dotClassName: "bg-orange-600" },
     ],
   },
 };

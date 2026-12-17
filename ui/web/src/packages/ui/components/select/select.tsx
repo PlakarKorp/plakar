@@ -17,14 +17,14 @@ import {
 } from "react-aria-components";
 
 import { Icon, IconType, Spinner, Typography } from "..";
-import { SelectListBoxItem } from "./select-item";
-import { SelectListBox } from "./select-list-box";
-import { SelectLoading } from "./select-loading";
-import { SelectSection } from "./select-section";
 import { FieldButton } from "../field/field-button";
 import { FieldLabel } from "../field/field-label";
 import { FieldSearch } from "../field/field-search";
 import { FieldSupportText } from "../field/field-support-text";
+import { SelectListBoxItem } from "./select-item";
+import { SelectListBox } from "./select-list-box";
+import { SelectLoading } from "./select-loading";
+import { SelectSection } from "./select-section";
 
 export type SelectOption = {
   id: string;
@@ -66,6 +66,8 @@ export type SelectProps = PropsWithChildren<
     SelectValuePrefix?: ReactNode;
     triggerDescription?: ReactNode;
     popoverFooter?: ReactNode;
+    popoverWidth?: "trigger" | "content";
+    supportTextClassName?: string;
     triggerClassName?: string;
     beforeLabelAction?: React.ReactNode;
     labelAction?: React.ReactNode;
@@ -85,6 +87,8 @@ function SelectRoot({
   SelectValuePrefix,
   triggerDescription,
   popoverFooter,
+  popoverWidth = "trigger",
+  supportTextClassName,
   beforeLabelAction,
   labelAction,
   ...props
@@ -205,7 +209,7 @@ function SelectRoot({
                   className="flex min-w-0 flex-1 items-center gap-3"
                 >
                   {SelectValuePrefix}
-                  <SelectValue className="grid w-full grid-cols-1 text-left">
+                  <SelectValue className="grid w-full grid-cols-1 text-left [&_span]:truncate">
                     {({ defaultChildren, selectedText }) =>
                       selectedText
                         ? defaultChildren
@@ -248,7 +252,11 @@ function SelectRoot({
           )}
         </div>
 
-        {supportText && <FieldSupportText>{supportText}</FieldSupportText>}
+        {supportText && (
+          <FieldSupportText className={supportTextClassName}>
+            {supportText}
+          </FieldSupportText>
+        )}
 
         <Popover
           offset={4}
@@ -256,11 +264,11 @@ function SelectRoot({
           className={clsx(
             "flex flex-col",
             "rounded-lg border shadow-lg",
-            variant === "heading"
+            variant === "heading" || popoverWidth === "content"
               ? "w-max max-w-[min(28rem,calc(100vw-1rem))] min-w-[var(--trigger-width)]"
               : "w-[var(--trigger-width)]",
             {
-              default: "border-primary bg-primary",
+              default: "border-primary bg-overlay",
               terminal: "border-terminal bg-terminal",
             }[listVariantOf(variant)]
           )}

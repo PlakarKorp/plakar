@@ -18,6 +18,7 @@ package web
 
 import (
 	"context"
+	"crypto/subtle"
 	"embed"
 	"errors"
 	"fmt"
@@ -26,12 +27,16 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"sync/atomic"
 	"time"
 
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/api"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/assistant"
+	plakarmcp "github.com/PlakarKorp/plakar/subcommands/mcp"
 	"github.com/PlakarKorp/plakar/utils"
+	"github.com/google/uuid"
 )
 
 type UiOptions struct {
@@ -60,6 +65,23 @@ func Ui(repo *repository.Repository, ctx *appcontext.AppContext, addr string, op
 	server := http.NewServeMux()
 	api.SetupRoutes(server, repo, ctx, opts.Token, opts.NoRefresh)
 
+	// The assistant sends repository contents to a model API, so it is
+	// only served when the environment names one. Even then nothing leaves
+	// the machine until someone sends it a message.
+	var helper *assistant.Assistant
+	if aopts, enabled, err := assistant.FromEnv(os.Getenv); err != nil {
+		return fmt.Errorf("assistant: %w", err)
+	} else if enabled {
+		aopts.Logger = repo.Logger()
+		mcpServer := (&plakarmcp.Mcp{MaxOutput: assistant.MaxOutput}).NewServer(ctx, repo)
+		helper, err = assistant.New(ctx, mcpServer, aopts)
+		if err != nil {
+			return fmt.Errorf("assistant: %w", err)
+		}
+		defer helper.Close()
+	}
+	assistant.SetupRoutes(server, api.TokenAuthMiddleware(opts.Token), helper)
+
 	statics, err := staticHandler(content)
 	if err != nil {
 		return err
@@ -77,7 +99,7 @@ func Ui(repo *repository.Repository, ctx *appcontext.AppContext, addr string, op
 		addr = fmt.Sprintf("localhost:%d", port)
 	}
 
-	var url string
+	var url, launchURL string
 	var protocol string
 	if opts.Cert != "" && opts.Key != "" {
 		protocol = "https"
@@ -86,12 +108,27 @@ func Ui(repo *repository.Repository, ctx *appcontext.AppContext, addr string, op
 	}
 	if opts.Token == "" {
 		url = fmt.Sprintf("%s://%s", protocol, addr)
+		launchURL = url
 	} else {
 		url = fmt.Sprintf("%s://%s?plakar_token=%s", protocol, addr, opts.Token)
+
+		// The launcher's command line is readable by every local user, so the
+		// browser gets a code that is redeemed once for the token URL.
+		launch := uuid.NewString()
+		launchURL = fmt.Sprintf("%s://%s?plakar_launch=%s", protocol, addr, launch)
+		var redeemed atomic.Bool
+		server.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+			code := r.URL.Query().Get("plakar_launch")
+			if code != "" && subtle.ConstantTimeCompare([]byte(code), []byte(launch)) == 1 && redeemed.CompareAndSwap(false, true) {
+				http.Redirect(w, r, "/?plakar_token="+opts.Token, http.StatusFound)
+				return
+			}
+			statics.ServeHTTP(w, r)
+		})
 	}
 
 	if !opts.NoSpawn {
-		if err := utils.BrowserTrySpawn(url); err != nil {
+		if err := utils.BrowserTrySpawn(launchURL); err != nil {
 			repo.Logger().Printf("failed to launch browser: %s", err)
 			repo.Logger().Printf("you can access the webUI at %s", url)
 		}
@@ -102,6 +139,12 @@ func Ui(repo *repository.Repository, ctx *appcontext.AppContext, addr string, op
 	if opts.Cors {
 		handler = corsMiddleware(server)
 	}
+
+	if !opts.Cors {
+		// --cors opts in to cross-origin callers such as a dev server.
+		handler = api.SameOriginMiddleware(handler)
+	}
+	handler = api.HostMiddleware(addr)(handler)
 
 	s := &http.Server{Addr: addr, Handler: handler}
 	errc := make(chan error, 1)

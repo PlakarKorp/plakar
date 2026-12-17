@@ -1,5 +1,10 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  skipToken,
+} from "@tanstack/react-query";
 
+import { ContentType } from "../enrich/content_type";
 import { APIResponseNotFoundError } from "../errors";
 import { PaginationParams } from "../pagination";
 import { KlosetAPI } from "./api";
@@ -13,6 +18,7 @@ import {
   getSnapshotFn,
   getSnapshotPathChunksFn,
   getSnapshotPathErrorsFn,
+  getSnapshotPathMailsFn,
   getSnapshotPathFn,
   getSnapshotsListFn,
   ReadFileParams,
@@ -20,7 +26,6 @@ import {
   SnapshotType,
   VFSEntryType,
 } from "./schema";
-import { ContentType } from "../enrich/content_type";
 
 export const RepositoryInfoQueryOptions = (
   api: KlosetAPI,
@@ -135,6 +140,20 @@ export const SnapshotVFSQueryOptions = (
     refetchOnWindowFocus: false,
     refetchOnMount: false,
     refetchOnReconnect: false,
+    staleTime: Infinity,
+  });
+
+export const SnapshotMailsQueryOptions = (
+  api: KlosetAPI,
+  ...props: Parameters<getSnapshotPathMailsFn>
+) =>
+  queryOptions({
+    queryKey: klosetKeys.snapshotMails(props[0]),
+    queryFn: api.getSnapshotPathMails
+      ? () => api.getSnapshotPathMails!(...props)
+      : skipToken,
+    // Snapshots content is immutable, so we don't need to refetch it.
+    refetchOnWindowFocus: false,
     staleTime: Infinity,
   });
 
@@ -335,6 +354,15 @@ export const SnapshotFileHeadQueryOptions = (
     refetchOnReconnect: false,
     staleTime: Infinity,
   });
+
+/** Reads a whole file of a snapshot from the URL its reader gives. */
+export async function readSnapshotFile(url: string, signal?: AbortSignal) {
+  const res = await fetch(url, { signal });
+  if (!res.ok) {
+    throw new Error(`reading the file failed with HTTP/${res.status}`);
+  }
+  return res.arrayBuffer();
+}
 
 /**
  * Lists a whole directory of a snapshot, up to `max` entries, for views that

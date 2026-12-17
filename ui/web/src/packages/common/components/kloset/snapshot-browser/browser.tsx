@@ -8,6 +8,7 @@ import {
   Pagination as UIPagination,
   SegmentedControl,
   Spinner,
+  Toggle,
   Tooltip,
   Typography,
 } from "@plakar-ui/ui/components";
@@ -30,6 +31,9 @@ import {
 
 import {
   EnrichedChildEntryType,
+  enrichGetSnapshotPathChildren,
+  GetSnapshotPathQueryOptions,
+  SnapshotMailsQueryOptions,
   SnapshotType,
   SnapshotVFSQueryOptions,
   useKlosetAPI,
@@ -68,6 +72,7 @@ import {
 import { EntryMenu } from "./entry-menu";
 import { Gallery, GalleryDensity } from "./gallery";
 import { Lightbox } from "./lightbox";
+import { MailList } from "./mail-list";
 import { MainTitle } from "./main-title";
 import { MusicPlayer, MusicView } from "./music";
 import { EntryMenuContext } from "./use-entry-menu";
@@ -86,6 +91,7 @@ const DEFAULT_LAYOUTS: Record<BrowseViewId, BrowseLayout> = {
   videos: "grid",
   music: "grid",
   documents: "grid",
+  mails: "list",
 };
 
 type FilesBrowserProps = {
@@ -96,8 +102,10 @@ type FilesBrowserProps = {
   perPage: number;
   filters: FiltersProps;
   onPageChange: (page: number, per_page: number) => void;
-  onPathChange: (path: string) => void;
-  onSnapshotChange: (snapshotId: string) => void;
+  // A view given here is kept in the folder opened; left out, the folder
+  // opens in the default view.
+  onPathChange: (path: string, view?: BrowseViewId) => void;
+  onSnapshotChange: (snapshotId: string, preview?: string) => void;
   preview: string;
   onPreviewChange: (value?: string) => void;
   breadcrumb: ReactNode;
@@ -115,7 +123,13 @@ type FilesBrowserProps = {
   // matching what the directory mostly holds; without onViewChange, it keeps
   // the choice to itself.
   view?: BrowseViewId;
-  onViewChange?: (view: BrowseViewId) => void;
+  // Picking a kind the directory only holds in subfolders includes them along
+  // with the view: recursive is then true.
+  onViewChange?: (view: BrowseViewId, recursive?: boolean) => void;
+  // Whether a view covers the subfolders too. Left undefined, the browser
+  // keeps the choice to itself, as for the view.
+  recursive?: boolean;
+  onRecursiveChange?: (recursive: boolean) => void;
 };
 
 const columnHelper = createColumnHelper<
@@ -145,8 +159,11 @@ export function FilesBrowser({
   onMount,
   view,
   onViewChange,
+  recursive,
+  onRecursiveChange,
 }: FilesBrowserProps) {
   const [localView, setLocalView] = useState<BrowseViewId>();
+  const [localRecursive, setLocalRecursive] = useState(false);
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const [playingPath, setPlayingPath] = useState<string | null>(null);
   const listing = `${vfsEntry.path}:${page}`;
@@ -161,11 +178,26 @@ export function FilesBrowser({
     followsPreview: boolean;
   } | null>(null);
   const explicitView = view ?? localView;
+  const isRecursive = recursive ?? localRecursive;
   const changeView = (next: BrowseViewId) => {
     setLightbox(null);
     setPlayingPath(null);
-    if (onViewChange) onViewChange(next);
-    else setLocalView(next);
+    const includeSubfolders =
+      next !== "all" &&
+      !isRecursive &&
+      browseViewCounts(vfsEntry)[next] === 0 &&
+      browseViewCounts(vfsEntry, true)[next] > 0;
+    if (onViewChange) onViewChange(next, includeSubfolders || undefined);
+    else {
+      setLocalView(next);
+      if (includeSubfolders) setLocalRecursive(true);
+    }
+  };
+  const changeRecursive = (next: boolean) => {
+    setLightbox(null);
+    setPlayingPath(null);
+    if (onRecursiveChange) onRecursiveChange(next);
+    else setLocalRecursive(next);
   };
 
   const [layouts, setLayouts] = useLocalStorage<
@@ -176,9 +208,15 @@ export function FilesBrowser({
     "medium"
   );
 
-  const activeView = explicitView ?? "all";
+  const { api, repository } = useKlosetAPI();
+  // An app without the mailbox endpoint has no Mails view, whatever the URL.
+  const activeView =
+    explicitView === "mails" && !api.getSnapshotPathMails
+      ? "all"
+      : (explicitView ?? "all");
   const viewDef = getBrowseView(activeView);
-  const isSearching = Boolean(filters.filename);
+  // The Mails view lists the folder by date: a name search does not apply.
+  const isSearching = Boolean(filters.filename) && activeView !== "mails";
   const suggestedView =
     activeView === "all" && !isSearching ? suggestBrowseView(vfsEntry) : "all";
 
@@ -189,14 +227,14 @@ export function FilesBrowser({
             ? filters.mime.contentTypes
             : viewDef.mimes,
         filename: filters.filename,
-        // A view browses the directory itself, a search the whole tree.
-        recursive: isSearching,
+        // A view browses the directory itself unless told to include its
+        // subfolders; a search from All files covers the whole tree.
+        recursive: isRecursive,
       }
     : isSearching
       ? { filename: filters.filename }
       : undefined;
 
-  const { api, repository } = useKlosetAPI();
   const query = useQuery({
     ...SnapshotVFSQueryOptions(api, {
       repository,
@@ -207,6 +245,7 @@ export function FilesBrowser({
       perPage,
       search,
     }),
+    enabled: activeView !== "mails",
     // Keep showing the previous results while the next ones load, but not
     // those of another kind of content: filtered by this view, they would
     // read as an empty directory until the new results are in.
@@ -218,9 +257,59 @@ export function FilesBrowser({
         : undefined,
   });
 
+  // Outside the Mails view, only the counts are asked for, and only of a
+  // folder whose summary may hold mails (.eml and .fts files).
+  const isMailsView = activeView === "mails";
+  const folderSummary = vfsEntry.summary?.directory;
+  const mayHoldMails =
+    (folderSummary?.MIME_other ?? 0) +
+      (folderSummary?.MIME_application ?? 0) +
+      (folderSummary?.MIME_text ?? 0) >
+    0;
+  // The endpoint returns 100 mails at most.
+  const mailsPerPage = Math.min(perPage, 100);
+  const mailsQuery = useQuery({
+    ...SnapshotMailsQueryOptions(api, {
+      repository,
+      snapshot: snapshot.identifier.Value,
+      source,
+      path: vfsEntry.path,
+      pagination: isMailsView
+        ? { page, perPage: mailsPerPage }
+        : { page: 0, perPage: 0 },
+    }),
+    enabled: isMailsView || mayHoldMails,
+    // Keep the previous page of the same folder while the next one loads; a
+    // counts-only answer has no mails to show.
+    placeholderData: (previous, previousQuery) => {
+      const params = previousQuery?.queryKey[2];
+      return isMailsView &&
+        params?.path === vfsEntry.path &&
+        params.pagination.perPage > 0
+        ? previous
+        : undefined;
+    },
+  });
+  const mailsCount = mailsQuery.data?.mails ?? 0;
+  const mailItems = isMailsView ? (mailsQuery.data?.items ?? []) : [];
+  const mailPaths = mailItems.flatMap((item) =>
+    item.kind === "mail" ? [item.path] : []
+  );
+  // The lightbox and the panel need the whole entry, which the mailbox listing
+  // does not give: only the previewed mail is fetched.
+  const previewedMail = useQuery({
+    ...GetSnapshotPathQueryOptions(api, {
+      repository,
+      source,
+      snapshot: snapshot.identifier.Value,
+      path: preview,
+    }),
+    enabled: isMailsView && mailPaths.includes(preview),
+  });
+
   const layout = layouts[activeView] ?? DEFAULT_LAYOUTS[activeView];
   const isListView = layout === "list";
-  const showsTable = isListView;
+  const showsTable = isListView && !isMailsView;
   const showsSuggestion = suggestedView !== "all" && isListView;
   const changeLayout = (next: BrowseLayout) => {
     setPlayingPath(null);
@@ -518,29 +607,30 @@ export function FilesBrowser({
   });
 
   const currentIndex = items.findIndex((item) => item.path === preview);
-  const previewEntry = currentIndex === -1 ? undefined : items[currentIndex];
+  const previewEntry = isMailsView
+    ? previewedMail.data &&
+      enrichGetSnapshotPathChildren(vfsEntry, [previewedMail.data.item])[0]
+    : currentIndex === -1
+      ? undefined
+      : items[currentIndex];
 
-  // if currentIndex is not found, rest contains all elements starting with the first
-  const rest = items.slice(currentIndex + 1);
-  const before =
-    currentIndex === -1 ? [] : items.slice(0, currentIndex).reverse();
-
-  const nextOffset = rest.findIndex((item) => !item.file_info.mode.isDir());
-  const prevOffset = before.findIndex((item) => !item.file_info.mode.isDir());
-
-  const isNextDisabled = nextOffset === -1;
-  const isPreviousDisabled = prevOffset === -1;
+  // The files the panel steps through, folders left out.
+  const filePaths = isMailsView
+    ? mailPaths
+    : items.flatMap((item) => (item.file_info.mode.isDir() ? [] : [item.path]));
+  const fileIndex = filePaths.indexOf(preview);
+  // A preview off the list steps to its first file, as the table does.
+  const nextPath = filePaths[fileIndex + 1];
+  const previousPath = fileIndex > 0 ? filePaths[fileIndex - 1] : undefined;
+  const isNextDisabled = nextPath === undefined;
+  const isPreviousDisabled = previousPath === undefined;
 
   const handleNextFile = () => {
-    if (isNextDisabled) return;
-    const nextItem = items[currentIndex + 1 + nextOffset];
-    if (nextItem) onPreviewChange(nextItem.path);
+    if (nextPath) onPreviewChange(nextPath);
   };
 
   const handlePreviousFile = () => {
-    if (isPreviousDisabled) return;
-    const prevItem = items[currentIndex - prevOffset - 1];
-    if (prevItem) onPreviewChange(prevItem.path);
+    if (previousPath) onPreviewChange(previousPath);
   };
 
   const selectedPaths = new Set(selected.map((item) => item.path));
@@ -551,12 +641,13 @@ export function FilesBrowser({
         : [...prev, entry]
     );
 
+  const lightboxSource = isMailsView && previewEntry ? [previewEntry] : items;
   const lightboxEntry = lightbox
-    ? items.find((item) => item.path === lightbox.path)
+    ? lightboxSource.find((item) => item.path === lightbox.path)
     : undefined;
   const lightboxKind = lightboxEntry && viewerKind(lightboxEntry.contentType);
   const lightboxItems = lightboxKind
-    ? items.filter(
+    ? lightboxSource.filter(
         (item) =>
           !item.file_info.mode.isDir() &&
           viewerKind(item.contentType) === lightboxKind
@@ -607,7 +698,7 @@ export function FilesBrowser({
           <FilterPanel.Groups>
             <FilterPanel.Group label="Format">
               <SegmentedControl
-                variant="accent"
+                size="md"
                 ariaLabel="Document format"
                 items={[
                   { id: "all", label: "All" },
@@ -646,17 +737,23 @@ export function FilesBrowser({
     </div>
   );
 
-  const viewCounts = isSearching
+  const summaryCounts = isSearching
     ? query.data?.contentTypes && searchViewCounts(query.data.contentTypes)
-    : browseViewCounts(vfsEntry);
+    : browseViewCounts(vfsEntry, isRecursive);
+  const viewCounts = summaryCounts && { ...summaryCounts, mails: mailsCount };
   const emptyViews = isSearching
     ? viewCounts && emptySearchViews(viewCounts)
     : emptyBrowseViews(vfsEntry);
   emptyViews?.delete(activeView);
+  const hiddenViews = new Set<BrowseViewId>(
+    mailsCount > 0 || isMailsView ? [] : ["mails"]
+  );
+  const subfolders = vfsEntry.summary?.directory.directories ?? 0;
 
-  const hasNextPage = query.data
-    ? (page + 1) * perPage < query.data.total
-    : false;
+  const listTotal = isMailsView ? mailsQuery.data?.total : query.data?.total;
+  const listPerPage = isMailsView ? mailsPerPage : perPage;
+  const hasNextPage =
+    listTotal !== undefined && (page + 1) * listPerPage < listTotal;
 
   return (
     <EntryMenuContext value={{ openPath: menuPath, setOpenPath: setMenuPath }}>
@@ -664,7 +761,7 @@ export function FilesBrowser({
         main={
           <Main
             title={<MainTitle snapshot={snapshot} source={source} />}
-            isLoading={query.isFetching}
+            isLoading={isMailsView ? mailsQuery.isFetching : query.isFetching}
             breadcrumb={breadcrumb}
             controls={
               <MenuTrigger>
@@ -707,51 +804,80 @@ export function FilesBrowser({
                   )}
 
                   <div className="flex flex-col gap-3">
-                    <div className="border-secondary flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-3 md:border-b">
+                    <div className="border-secondary flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 md:border-b">
                       <ViewSwitcher
                         className="border-secondary border-b md:border-b-0"
                         view={activeView}
                         counts={viewCounts}
                         emptyViews={emptyViews}
+                        hiddenViews={hiddenViews}
                         onChange={changeView}
                       />
-                      <div className="flex items-center justify-between gap-2 md:justify-end">
-                        <SegmentedControl
-                          ariaLabel="Layout"
-                          hideLabels
-                          items={[
-                            { id: "list", label: "List", icon: "list" },
-                            {
-                              id: "grid",
-                              label: "Grid",
-                              icon: "grid",
-                            },
-                          ]}
-                          selectedId={layout}
-                          onSelect={(id) =>
-                            changeLayout(id === "grid" ? "grid" : "list")
-                          }
-                        />
+                      <div className="flex items-center justify-between gap-3 md:ml-auto md:justify-end">
+                        {activeView !== "all" &&
+                          !isMailsView &&
+                          subfolders > 0 && (
+                            <Toggle
+                              className="whitespace-nowrap"
+                              isSelected={isRecursive}
+                              onChange={changeRecursive}
+                              title={
+                                subfolders === 1
+                                  ? "Include the subfolder"
+                                  : `Include the ${subfolders} subfolders`
+                              }
+                            />
+                          )}
+                        {!isMailsView && (
+                          <SegmentedControl
+                            ariaLabel="Layout"
+                            hideLabels
+                            items={[
+                              { id: "list", label: "List", icon: "list" },
+                              {
+                                id: "grid",
+                                label: "Grid",
+                                icon: "grid",
+                              },
+                            ]}
+                            selectedId={layout}
+                            onSelect={(id) =>
+                              changeLayout(id === "grid" ? "grid" : "list")
+                            }
+                          />
+                        )}
                       </div>
                     </div>
-
-                    {activeView !== "all" &&
-                      !isSearching &&
-                      (vfsEntry.summary?.directory.directories ?? 0) > 0 && (
-                        <Typography size="xs" className="text-tertiary">
-                          This view shows the files of this folder only.{" "}
-                          {vfsEntry.summary?.directory.directories === 1
-                            ? "Its subfolder is"
-                            : `Its ${vfsEntry.summary?.directory.directories} subfolders are`}{" "}
-                          in All files, and a search covers them too.
-                        </Typography>
-                      )}
                   </div>
 
                   {!showsTable && (
                     <div className="flex flex-col gap-4">
-                      {filterBar}
-                      {query.isPending ? (
+                      {!isMailsView && filterBar}
+                      {isMailsView ? (
+                        mailsQuery.isPending ? (
+                          <Spinner size="2xl" className="p-10" />
+                        ) : mailsQuery.isError ? (
+                          <Alert
+                            variant="error"
+                            title="Unable to list the mails of this folder"
+                          >
+                            {mailsQuery.error.message}
+                          </Alert>
+                        ) : mailItems.length === 0 ? (
+                          <EmptyList
+                            size="sm"
+                            title="No mails here"
+                            description="This folder holds no mails."
+                          />
+                        ) : (
+                          <MailList
+                            items={mailItems}
+                            selectedPath={preview}
+                            onOpenFolder={(path) => onPathChange(path, "mails")}
+                            onOpenMail={onPreviewChange}
+                          />
+                        )
+                      ) : query.isPending ? (
                         <Spinner size="2xl" className="p-10" />
                       ) : query.isError ? (
                         <Alert
@@ -777,7 +903,9 @@ export function FilesBrowser({
                               ? "Try another name."
                               : activeView === "all"
                                 ? "It holds no files or folders."
-                                : `This folder holds no ${shownNoun}.`
+                                : isRecursive
+                                  ? `This folder and its subfolders hold no ${shownNoun}.`
+                                  : `This folder holds no ${shownNoun}.`
                           }
                         />
                       ) : activeView === "music" && !isListView ? (
@@ -820,8 +948,8 @@ export function FilesBrowser({
                         }
                         onPageSizeChange={(size) => onPageChange(0, size)}
                         total={{
-                          count: query.data?.total,
-                          perPage,
+                          count: listTotal,
+                          perPage: listPerPage,
                         }}
                       />
                     </div>
