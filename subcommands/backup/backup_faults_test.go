@@ -37,7 +37,7 @@ func TestFaultBackupEmptyAtSourceUnresolved(t *testing.T) {
 }
 
 // TestFaultBackupPackfilesBadDir points -packfiles at a path under a file (not a
-// directory) so os.MkdirTemp fails, exercising DoBackup's
+// directory) so os.MkdirTemp fails, exercising ExecuteReport's
 // `tmpDir, err := os.MkdirTemp(...); if err != nil` branch.
 func TestFaultBackupPackfilesBadDir(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
