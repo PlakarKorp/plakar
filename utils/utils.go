@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/mail"
 	"os"
@@ -412,4 +413,18 @@ func CheckPlaintext(location string, encrypted bool) error {
 	}
 
 	return nil
+}
+
+// IsLoopbackHost reports whether binding host only accepts connections from
+// this machine. An unspecified address (an empty host, 0.0.0.0, ::) accepts
+// from anywhere, and a name is not resolved here: neither counts as loopback.
+func IsLoopbackHost(host string) bool {
+	if host == "" {
+		return false
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return strings.EqualFold(host, "localhost")
+	}
+	return ip.IsLoopback()
 }

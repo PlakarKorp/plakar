@@ -64,6 +64,49 @@ func TestServerExecuteTLSErrorReturns1(t *testing.T) {
 	require.Contains(t, bufOut.String()+bufErr.String(), "https://")
 }
 
+// Without a token, anything beyond loopback can read the store: say so at
+// startup. Missing cert files make Execute return right after the listen line.
+func TestServerExecuteWarnsTokenlessNonLoopback(t *testing.T) {
+	const warning = "without PLAKAR_SERVER_TOKEN"
+	tests := []struct {
+		name  string
+		addr  string
+		token string
+		warn  bool
+	}{
+		{"any v4", "0.0.0.0:0", "", true},
+		{"empty host", ":0", "", true},
+		{"loopback v4", "127.0.0.1:0", "", false},
+		{"loopback v6", "[::1]:0", "", false},
+		{"localhost", "localhost:0", "", false},
+		{"any v4 with token", "0.0.0.0:0", "s3cret", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("PLAKAR_SERVER_TOKEN", tt.token)
+			bufErr := bytes.NewBuffer(nil)
+			repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bufErr, nil)
+			defer ctx.Close()
+
+			cmd := &Server{}
+			require.NoError(t, cmd.Parse(ctx, []string{
+				"-listen", tt.addr,
+				"-cert", "/nonexistent/cert.pem",
+				"-key", "/nonexistent/key.pem",
+			}))
+			status, err := cmd.Execute(ctx, repo)
+			require.Error(t, err)
+			require.Equal(t, 1, status)
+
+			if tt.warn {
+				require.Contains(t, bufErr.String(), warning)
+			} else {
+				require.NotContains(t, bufErr.String(), warning)
+			}
+		})
+	}
+}
+
 func TestExecuteCmdServerDefault(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)

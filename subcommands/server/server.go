@@ -18,6 +18,7 @@ package server
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"os"
 	"time"
@@ -26,6 +27,7 @@ import (
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/server/httpd"
 	"github.com/PlakarKorp/plakar/subcommands"
+	"github.com/PlakarKorp/plakar/utils"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -84,6 +86,10 @@ func (cmd *Server) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 
 	// The token never comes from a flag: command lines show up in ps.
 	token := os.Getenv("PLAKAR_SERVER_TOKEN")
+	host, _, _ := net.SplitHostPort(cmd.ListenAddr)
+	if token == "" && !utils.IsLoopbackHost(host) {
+		ctx.GetLogger().Warn("listening on %s without PLAKAR_SERVER_TOKEN: anyone who can reach it can read and write the store", cmd.ListenAddr)
+	}
 
 	server := &http.Server{
 		Addr:              cmd.ListenAddr,
