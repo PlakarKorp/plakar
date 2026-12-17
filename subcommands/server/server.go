@@ -19,6 +19,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/PlakarKorp/kloset/repository"
@@ -38,8 +39,6 @@ func (cmd *Server) CobraCommand() *cobra.Command {
 		Use: "server [OPTIONS]",
 	}
 	c.Flags().StringVar(&cmd.ListenAddr, "listen", "localhost:9876", "address to listen on")
-	c.Flags().StringVar(&cmd.Token, "token", "", "Bearer token")
-	cmd.tokenFlag = c.Flags().Lookup("token")
 	c.Flags().BoolVar(&cmd.allowDelete, "allow-delete", false, "enable delete operations")
 	c.Flags().StringVar(&cmd.Cert, "cert", "", "Full certificate chain")
 	c.Flags().StringVar(&cmd.Key, "key", "", "Certificate private key")
@@ -49,10 +48,6 @@ func (cmd *Server) CobraCommand() *cobra.Command {
 func (cmd *Server) Parse(ctx *appcontext.AppContext, args []string) error {
 	if _, err := subcommands.ParseCobra(cmd, args); err != nil {
 		return err
-	}
-
-	if cmd.tokenFlag.Changed && cmd.Token == "" {
-		return errors.New("-token requires a non-empty value")
 	}
 
 	if (cmd.Cert == "") != (cmd.Key == "") {
@@ -70,7 +65,6 @@ type Server struct {
 
 	ListenAddr string
 	NoDelete   bool
-	Token      string
 	Cert       string
 	Key        string
 
@@ -88,9 +82,12 @@ func (cmd *Server) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 	ctx.GetLogger().Info("listening on %s://%s", protocol, cmd.ListenAddr)
 	mux := httpd.Mux(repo.Store(), cmd.NoDelete)
 
+	// The token never comes from a flag: command lines show up in ps.
+	token := os.Getenv("PLAKAR_SERVER_TOKEN")
+
 	server := &http.Server{
 		Addr:              cmd.ListenAddr,
-		Handler:           httpd.Logging(httpd.Auth(cmd.Token, mux)),
+		Handler:           httpd.Logging(httpd.Auth(token, mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 		MaxHeaderBytes:    64 << 10,
 	}
