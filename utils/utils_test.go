@@ -141,3 +141,26 @@ func TestGetCacheDir(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, filepath.IsAbs(cacheDir), "Cache directory should be an absolute path")
 }
+
+func TestIsLoopbackHost(t *testing.T) {
+	tests := []struct {
+		host string
+		want bool
+	}{
+		{"localhost", true},
+		{"LOCALHOST", true},
+		{"127.0.0.1", true},
+		{"127.1.2.3", true},
+		{"::1", true},
+		{"", false},
+		{"0.0.0.0", false},
+		{"::", false},
+		{"192.0.2.1", false},
+		{"example.com", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.host, func(t *testing.T) {
+			require.Equal(t, tt.want, IsLoopbackHost(tt.host))
+		})
+	}
+}
