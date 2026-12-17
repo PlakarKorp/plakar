@@ -7,7 +7,6 @@ PLAKAR-CREATE(1) - General Commands Manual
 # SYNOPSIS
 
 **plakar&nbsp;create**
-\[**-hashing**&nbsp;*algorithm*]
 \[**-no-compression**]
 \[**-plaintext**]
 \[**-weak-passphrase**]
@@ -20,14 +19,6 @@ command creates a new Plakar repository at the specified path which defaults to
 *~/.plakar*.
 
 The options are as follows:
-
-**-hashing** *algorithm*
-
-> Set the hashing algorithm used for digests.
-> The supported algorithms are
-> **BLAKE3**,
-> the default, and
-> **SHA256**.
 
 **-no-compression**
 

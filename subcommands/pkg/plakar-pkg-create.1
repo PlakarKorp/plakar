@@ -6,8 +6,6 @@
 .Nd Package a plugin
 .Sh SYNOPSIS
 .Nm plakar pkg create
-.Op Fl container
-.Op Fl image-ref Ar reference
 .Op Fl out Ar file
 .Ar manifest.yaml Ar version
 .Sh DESCRIPTION
@@ -26,18 +24,6 @@ or in subdirectories.
 .Pp
 The options are as follows:
 .Bl -tag -width Ds
-.It Fl container
-Build a container image from the
-.Pa Dockerfile
-next to the manifest and package a reference to it
-instead of executables.
-This option is only supported on Linux.
-.It Fl image-ref Ar reference
-Record
-.Ar reference
-as the registry reference the image is pulled from.
-This option requires
-.Fl container .
 .It Fl out Ar file
 Write the plugin package to
 .Ar file .

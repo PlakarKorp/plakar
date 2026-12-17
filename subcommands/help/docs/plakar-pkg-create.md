@@ -7,8 +7,6 @@ PLAKAR-PKG-CREATE(1) - General Commands Manual
 # SYNOPSIS
 
 **plakar&nbsp;pkg&nbsp;create**
-\[**-container**]
-\[**-image-ref**&nbsp;*reference*]
 \[**-out**&nbsp;*file*]
 *manifest.yaml*&nbsp;*version*
 
@@ -28,22 +26,6 @@ All external files must reside in the same directory as the
 or in subdirectories.
 
 The options are as follows:
-
-**-container**
-
-> Build a container image from the
-> *Dockerfile*
-> next to the manifest and package a reference to it
-> instead of executables.
-> This option is only supported on Linux.
-
-**-image-ref** *reference*
-
-> Record
-> *reference*
-> as the registry reference the image is pulled from.
-> This option requires
-> **-container**.
 
 **-out** *file*
 

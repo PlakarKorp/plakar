@@ -8,7 +8,6 @@ PLAKAR-PKG-ADD(1) - General Commands Manual
 
 **plakar&nbsp;pkg&nbsp;add**
 \[**-allow-unsigned**]
-\[**-container**]
 \[**-devel**]
 \[**-u**]
 *plugin&nbsp;...*
@@ -47,10 +46,6 @@ The options are as follows:
 
 > Install packages that carry no signature.
 > By default, package are expected to be signed.
-
-**-container**
-
-> Install the container flavor of remote packages.
 
 **-devel**
 
