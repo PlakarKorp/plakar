@@ -92,7 +92,11 @@ func (s *server) getResource(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if rd, err := s.store.Get(r.Context(), typ, flag, mac, rg); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		if errors.Is(err, fs.ErrNotExist) {
+			http.Error(w, "file not found", http.StatusNotFound)
+		} else {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 		return
 	} else {
 		defer rd.Close()
