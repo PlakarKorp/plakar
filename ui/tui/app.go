@@ -321,6 +321,21 @@ func (app *Application) Stop() {
 }
 
 func (s *State) Update(e Event) {
+	// backup -check walks the snapshot it just wrote a second time and emits
+	// the same entry events: counting them would double every total. Show the
+	// check as a phase and keep only its errors and its result.
+	if s.workflow == "import" && e.Workflow == "check" {
+		switch e.Type {
+		case "workflow.start":
+			s.lastItem = ""
+			s.phase = "checking"
+			return
+		case "path.error", "result":
+		default:
+			return
+		}
+	}
+
 	switch e.Type {
 	case "workflow.start":
 		s.startTime = time.Now()
