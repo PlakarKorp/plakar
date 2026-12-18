@@ -22,6 +22,7 @@ import (
 	"compress/gzip"
 	"fmt"
 	"io"
+	"mime"
 
 	"github.com/PlakarKorp/kloset/locate"
 	"github.com/PlakarKorp/kloset/repository"
@@ -133,7 +134,9 @@ func (cmd *Cat) Execute(ctx *appcontext.AppContext, repo *repository.Repository)
 		if cmd.Highlight {
 			lexer := lexers.Match(pathname)
 			if lexer == nil {
-				lexer = lexers.Get(entry.ResolvedObject.ContentType)
+				if mt, _, err := mime.ParseMediaType(entry.ResolvedObject.ContentType); err == nil {
+					lexer = lexers.MatchMimeType(mt)
+				}
 			}
 			if lexer == nil {
 				lexer = lexers.Fallback // Fallback if no lexer is found

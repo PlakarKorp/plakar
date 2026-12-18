@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"mime"
 	"net/http"
 	"path"
 	"strconv"
@@ -201,7 +202,9 @@ func renderCode(w http.ResponseWriter, entryPath string, entry *vfs.Entry, file 
 
 	lexer := lexers.Match(entryPath)
 	if lexer == nil {
-		lexer = lexers.Get(entry.ResolvedObject.ContentType)
+		if mt, _, err := mime.ParseMediaType(entry.ResolvedObject.ContentType); err == nil {
+			lexer = lexers.MatchMimeType(mt)
+		}
 	}
 	if lexer == nil {
 		lexer = lexers.Fallback // Fallback if no lexer is found
