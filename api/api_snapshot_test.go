@@ -184,15 +184,19 @@ func TestSnapshot(t *testing.T) {
 		require.Greater(t, len(items.Items), 0)
 	})
 
-	t.Run("vfs children limit decrement to zero", func(t *testing.T) {
-		// On a non-root directory, page 0 prepends "..", which decrements limit. With
-		// limit=1 this drives limit to 0 and hits the "replace with child count"
-		// branch in snapshotVFSChildren.
+	t.Run("vfs children limit counts the parent entry", func(t *testing.T) {
+		// On a non-root directory, page 0 prepends "..", which takes one
+		// slot of the page: limit=1 returns ".." alone.
 		w := get(t, mux, "/api/snapshot/vfs/children/"+id+":/subdir?offset=0&limit=1")
 		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
 		var items Items[json.RawMessage]
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &items))
-		require.GreaterOrEqual(t, len(items.Items), 1)
+		require.Len(t, items.Items, 1)
+
+		w = get(t, mux, "/api/snapshot/vfs/children/"+id+":/subdir?offset=0&limit=2")
+		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &items))
+		require.Len(t, items.Items, 2)
 	})
 
 	t.Run("vfs children paging", func(t *testing.T) {

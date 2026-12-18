@@ -499,10 +499,6 @@ func (ui *uiserver) snapshotVFSChildren(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	if limit == 0 {
-		limit = int64(summary.Directory.Children)
-	}
-
 	var i int64
 	for child := range iter {
 		if child == nil {
