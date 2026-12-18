@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"net/http"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	gosignify "github.com/PlakarKorp/go-signify"
 	"github.com/PlakarKorp/pkg"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/stretchr/testify/require"
@@ -148,6 +150,39 @@ func TestSetupPkgManager(t *testing.T) {
 
 	require.NoError(t, setupPkgManager(ctx, t.TempDir(), t.TempDir(), t.TempDir(), io.Discard))
 	require.NotNil(t, ctx.GetPkgManager())
+}
+
+// A key under <configDir>/trust is trusted for the origins its scope file
+// lists, and only for those.
+func TestSetupPkgManagerTrustDir(t *testing.T) {
+	ctx := newTestCtx(t)
+	defer ctx.Close()
+
+	pk, sk, err := gosignify.GenerateKey("mine")
+	require.NoError(t, err)
+	pub, err := pk.Marshal()
+	require.NoError(t, err)
+
+	trust := filepath.Join(t.TempDir(), "trust")
+	require.NoError(t, os.MkdirAll(trust, 0700))
+	require.NoError(t, os.WriteFile(filepath.Join(trust, "mine.pub"), pub, 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(trust, "mine.scope"), []byte("https://mine.example/\n"), 0600))
+
+	require.NoError(t, setupPkgManager(ctx, filepath.Dir(trust), t.TempDir(), t.TempDir(), io.Discard))
+
+	content := []byte("hello\n")
+	sum, err := gosignify.ChecksumFile("pkg.ptar", bytes.NewReader(content))
+	require.NoError(t, err)
+	sig, err := sk.SignEmbedded([]byte(sum.String()+"\n"), "").Marshal()
+	require.NoError(t, err)
+
+	verifier := ctx.GetPkgVerifier()
+	res, err := verifier.VerifyArtifact("https://mine.example/x/", "pkg.ptar", sig, bytes.NewReader(content))
+	require.NoError(t, err)
+	require.Equal(t, "mine", res.Key.Name)
+
+	_, err = verifier.VerifyArtifact("https://plakar.io/dist/plugins/kloset/", "pkg.ptar", sig, bytes.NewReader(content))
+	require.Error(t, err, "a user key must not be trusted outside its scope")
 }
 
 // A trust store the user configured but that cannot be read is fatal: going

@@ -26,8 +26,8 @@ import (
 
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/pkg"
+	"github.com/PlakarKorp/pkg/signify"
 	"github.com/PlakarKorp/plakar/appcontext"
-	"github.com/PlakarKorp/plakar/signify"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/spf13/cobra"
 )
@@ -93,12 +93,11 @@ func (cmd *PkgAdd) Execute(ctx *appcontext.AppContext, _ *repository.Repository)
 	}
 
 	if cmd.allowUnsigned {
-		verifier := ctx.GetPkgVerifier()
-		if verifier == nil {
+		if ctx.GetPkgVerifier() == nil {
 			return 1, fmt.Errorf("-allow-unsigned: no package verifier configured")
 		}
 
-		verifier.SetAllowUnsigned(true)
+		ctx.SetPkgAllowUnsigned(true)
 
 		fmt.Fprintln(ctx.Stderr, "WARNING: -allow-unsigned: installing unsigned packages.")
 		fmt.Fprintln(ctx.Stderr, "WARNING: their contents and origin cannot be verified.")

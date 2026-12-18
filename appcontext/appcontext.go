@@ -3,13 +3,14 @@ package appcontext
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 
 	"github.com/PlakarKorp/kloset/connectors"
 	"github.com/PlakarKorp/kloset/kcontext"
 	"github.com/PlakarKorp/pkg"
+	"github.com/PlakarKorp/pkg/signify"
 	"github.com/PlakarKorp/plakar/config"
 	"github.com/PlakarKorp/plakar/cookies"
-	"github.com/PlakarKorp/plakar/signify"
 )
 
 type AppContext struct {
@@ -18,6 +19,7 @@ type AppContext struct {
 	cookies     *cookies.Manager  `msgpack:"-"`
 	pkgmgr      *pkg.Manager      `msgpack:"-"`
 	pkgverifier *signify.Verifier `msgpack:"-"`
+	pkgunsigned atomic.Bool       `msgpack:"-"`
 	Config      *config.Config    `msgpack:"-"`
 
 	ConfigDir string
@@ -120,6 +122,16 @@ func (c *AppContext) SetPkgVerifier(verifier *signify.Verifier) {
 
 func (c *AppContext) GetPkgVerifier() *signify.Verifier {
 	return c.pkgverifier
+}
+
+// SetPkgAllowUnsigned lets the package manager install artifacts that carry
+// no signature. Signed ones are still verified.
+func (c *AppContext) SetPkgAllowUnsigned(allow bool) {
+	c.pkgunsigned.Store(allow)
+}
+
+func (c *AppContext) PkgAllowUnsigned() bool {
+	return c.pkgunsigned.Load()
 }
 
 func (c *AppContext) ReloadConfig() error {
