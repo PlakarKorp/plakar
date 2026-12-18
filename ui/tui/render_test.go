@@ -9,6 +9,7 @@ import (
 	"github.com/PlakarKorp/kloset/objects"
 	ptesting "github.com/PlakarKorp/plakar/testing"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // renderModel builds an appModel wired to a freshly constructed *Application
@@ -278,6 +279,101 @@ func TestRenderView_CompletedPhase(t *testing.T) {
 	out := m.View()
 	if !strings.Contains(out, "completed") {
 		t.Fatalf("expected completed phase in output, got:\n%s", out)
+	}
+}
+
+// walkTwoFiles feeds s the events a walk of /data, holding two 1 MiB files,
+// emits under workflow.
+func walkTwoFiles(s *State, workflow string) {
+	ev := func(typ string, data map[string]any) {
+		s.Update(Event{Type: typ, Workflow: workflow, Data: data})
+	}
+	ev("fs.summary", map[string]any{
+		"files":       uint64(2),
+		"directories": uint64(1),
+		"symlinks":    uint64(0),
+		"xattrs":      uint64(0),
+		"size":        uint64(2 << 20),
+	})
+	ev("path", map[string]any{"path": "/data"})
+	ev("directory", nil)
+	ev("directory.ok", nil)
+	ev("path.ok", nil)
+	for _, p := range []string{"/data/a", "/data/b"} {
+		ev("path", map[string]any{"path": p})
+		ev("file", nil)
+		ev("file.ok", map[string]any{"fileinfo": objects.FileInfo{Lsize: 1 << 20}})
+		ev("path.ok", nil)
+	}
+	ev("result", map[string]any{
+		"size":     uint64(2 << 20),
+		"errors":   uint64(0),
+		"duration": time.Second,
+	})
+}
+
+func startWorkflow(s *State, workflow string) {
+	s.Update(Event{Type: "workflow.start", Workflow: workflow, Data: map[string]any{"workflow": workflow}})
+}
+
+func renderPlain(s *State) string {
+	m := renderModel(s)
+	m.width = 80
+	m.height = 24
+	return ansi.Strip(m.View())
+}
+
+func TestRenderView_BackupCheckCountsTheImportOnce(t *testing.T) {
+	t.Parallel()
+	s := newApplicationState()
+	startWorkflow(s, "import")
+	startWorkflow(s, "backup")
+	walkTwoFiles(s, "backup")
+	s.startTime = time.Now().Add(-90 * time.Second)
+
+	startWorkflow(s, "check")
+	if out := renderPlain(s); !strings.Contains(out, "checking") {
+		t.Errorf("expected checking phase while the check runs, got:\n%s", out)
+	}
+	walkTwoFiles(s, "check")
+
+	out := renderPlain(s)
+	for _, want := range []string{"01:30", "completed", "2.0 MiB", "items 2/2", "tree 1/1"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected %q in output, got:\n%s", want, out)
+		}
+	}
+}
+
+func TestRenderView_BackupCheckKeepsCheckErrors(t *testing.T) {
+	t.Parallel()
+	s := newApplicationState()
+	startWorkflow(s, "import")
+	startWorkflow(s, "backup")
+	walkTwoFiles(s, "backup")
+	startWorkflow(s, "check")
+	s.Update(Event{Type: "path.error", Workflow: "check",
+		Data: map[string]any{"path": "/data/b", "error": "object corrupted"}})
+
+	out := renderPlain(s)
+	for _, want := range []string{"errors 1", "/data/b: object corrupted"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected %q in output, got:\n%s", want, out)
+		}
+	}
+}
+
+func TestRenderView_CheckCountsItsOwnWalk(t *testing.T) {
+	t.Parallel()
+	s := newApplicationState()
+	startWorkflow(s, "check")
+	walkTwoFiles(s, "check")
+
+	out := renderPlain(s)
+	for _, want := range []string{"completed", "2.0 MiB", "items 2/2", "tree 1/1"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected %q in output, got:\n%s", want, out)
+		}
 	}
 }
 
