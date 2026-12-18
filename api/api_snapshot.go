@@ -558,7 +558,7 @@ func (ui *uiserver) snapshotVFSChunks(w http.ResponseWriter, r *http.Request) er
 
 	entry, err := fs.GetEntry(entrypath)
 	if err != nil {
-		return nil
+		return err
 	}
 
 	var tot int

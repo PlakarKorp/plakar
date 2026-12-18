@@ -269,9 +269,9 @@ func TestSnapshot(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
 		require.Contains(t, w.Body.String(), "total")
 
-		// chunks on a missing path returns 200 with empty body (early nil return).
+		// chunks on a missing path -> 404.
 		w = get(t, mux, "/api/snapshot/vfs/chunks/"+id+":/dir/missing.txt")
-		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
+		require.Equal(t, http.StatusNotFound, w.Code, "body=%s", w.Body.String())
 	})
 
 	t.Run("vfs chunks paging", func(t *testing.T) {
