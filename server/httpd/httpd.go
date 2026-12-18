@@ -4,8 +4,10 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"math"
 	"net/http"
@@ -126,6 +128,9 @@ func (s *server) putResource(w http.ResponseWriter, r *http.Request) {
 		if rd, err := s.store.Get(r.Context(), typ, flag, mac, nil); err == nil {
 			rd.Close()
 			http.Error(w, "not allowed to overwrite", http.StatusConflict)
+			return
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 	}
