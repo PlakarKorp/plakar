@@ -608,7 +608,8 @@ func (ui *uiserver) snapshotVFSSearch(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 
-	var offset, limit int
+	var offset int
+	limit := 50
 	var pattern string
 	if str := r.URL.Query().Get("offset"); str != "" {
 		o, err := strconv.ParseInt(str, 10, 32)

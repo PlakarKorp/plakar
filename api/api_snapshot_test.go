@@ -71,6 +71,18 @@ func TestSnapshot(t *testing.T) {
 		require.Equal(t, map[string]int{"text/plain": 3}, page.ContentTypes)
 	})
 
+	t.Run("vfs search default limit", func(t *testing.T) {
+		// Without a limit, the page holds every match instead of none.
+		w := get(t, mux, "/api/snapshot/vfs/search/"+id+":/subdir?recursive=true&pattern=txt")
+		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
+
+		var page SearchPage
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &page))
+		require.False(t, page.HasNext)
+		require.Len(t, page.Items, 3)
+		require.Equal(t, 3, page.Total)
+	})
+
 	t.Run("vfs search mime filter", func(t *testing.T) {
 		// A single mime filter exercises the Mimes pass-through (not the >20 cap).
 		w := get(t, mux, "/api/snapshot/vfs/search/"+id+":/subdir?recursive=true&mime=text/plain")
