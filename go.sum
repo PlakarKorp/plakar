@@ -21,8 +21,8 @@ github.com/PlakarKorp/go-human2duration v0.1.6 h1:pRPAU3yX4ROV7RihXihPkwyjoQNI1l
 github.com/PlakarKorp/go-human2duration v0.1.6/go.mod h1:1kg75kTlYCYURVyciaeO2GFdLgGDMhIfBTBpfydv1sk=
 github.com/PlakarKorp/go-signify v0.1.0 h1:kdoOKOLFm3TV8iiLWv4I+Rj0xkz+5yRvAyhE7fKwxZk=
 github.com/PlakarKorp/go-signify v0.1.0/go.mod h1:3s+TD9DBxuBmEJGADEYLZ5ax2SwjgcO3ofrfCtqC8/E=
-github.com/PlakarKorp/integration-sdk v1.1.7 h1:ArGjvTOKaYm3ChMf8552556XFZSUdvF2npyie0CWLFQ=
-github.com/PlakarKorp/integration-sdk v1.1.7/go.mod h1:y6fNrqPDScbKaPEI/nSxvUR1cUSoDmefJNgtko8u4Xw=
+github.com/PlakarKorp/integration-sdk v1.1.8 h1:1ijXXnWsP6vCRs0YBfdNV6P49T4EtQte0sZ1HY8Z7s0=
+github.com/PlakarKorp/integration-sdk v1.1.8/go.mod h1:y6fNrqPDScbKaPEI/nSxvUR1cUSoDmefJNgtko8u4Xw=
 github.com/PlakarKorp/integrations/fs v1.1.13 h1:cq1VV7Qal3dAaG6gGV45biNoDcXYwve3pneRtRa1IeE=
 github.com/PlakarKorp/integrations/fs v1.1.13/go.mod h1:6/lVAx3camjxatMc7u2Elw6nlyBbI9JupH+qCsUJRvU=
 github.com/PlakarKorp/integrations/http v1.1.6 h1:ImHvAy4xRH3X3WofPhW+e6p+E2Fii6SQ3oODpsT1dVA=
@@ -33,8 +33,8 @@ github.com/PlakarKorp/integrations/stdio v1.1.2 h1:4Ft+QD+AVN9NT+ah57VzZ7aHJsnNq
 github.com/PlakarKorp/integrations/stdio v1.1.2/go.mod h1:slR8BwjoybQEsKZ9GOqHDv0Ss5gl8QqmVI9I2i+9fE8=
 github.com/PlakarKorp/integrations/tar v1.1.3 h1:xOQgAB7pN22FqewTs8lJ8wpr4rlIprjSVcSw0n2sVaY=
 github.com/PlakarKorp/integrations/tar v1.1.3/go.mod h1:45i9WGeeoMopKZUwy0BENSG5yNaMRCvbGPbjmpw24MQ=
-github.com/PlakarKorp/kloset v1.2.0-beta.1.0.20261215081556-7bfa8f6f529b h1:DVB7L00JnSnDrVqVCPtN+2fdrC0qtKGhUZo7BeXmtD0=
-github.com/PlakarKorp/kloset v1.2.0-beta.1.0.20261215081556-7bfa8f6f529b/go.mod h1:BPDj38Q8CsGS1LyT/F0kgHWLv0LI3KkHRTx5OrxTf2c=
+github.com/PlakarKorp/kloset v1.2.0 h1:YQxNIexKQ/Xn8x5nx0exZywxYdjmPzsyhTqiqKUs/3I=
+github.com/PlakarKorp/kloset v1.2.0/go.mod h1:BK7h2dr/A10Ynn4jfdyiTKD8uxE97Dr4w4L4nAEKD0E=
 github.com/PlakarKorp/pkg v1.1.14 h1:o6zkc2LDLhDrXueu/hwtT4FQn+Dc8GDzQ/bHlXj05UQ=
 github.com/PlakarKorp/pkg v1.1.14/go.mod h1:HVXhRTqrnKzINKvb7+1cve9XMaW3f1m+D5hkmWGhMco=
 github.com/RaduBerinde/axisds v0.1.0 h1:YItk/RmU5nvlsv/awo2Fjx97Mfpt4JfgtEVAGPrLdz8=
