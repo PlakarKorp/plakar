@@ -27,9 +27,9 @@ import (
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/subcommands"
-	"github.com/alecthomas/chroma/formatters"
-	"github.com/alecthomas/chroma/lexers"
-	"github.com/alecthomas/chroma/styles"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/spf13/cobra"
 )
 
@@ -149,7 +149,7 @@ func (cmd *Cat) Execute(ctx *appcontext.AppContext, repo *repository.Repository)
 					chunk := string(buffer[:n])
 
 					// Tokenize the chunk and apply syntax highlighting
-					iterator, errTokenize := lexer.Tokenise(nil, chunk)
+					iterator, errTokenize := lexer.Tokenise(chunk)
 					if errTokenize != nil {
 						ctx.GetLogger().Error("cat: %s: %s", pathname, errTokenize)
 						errors++

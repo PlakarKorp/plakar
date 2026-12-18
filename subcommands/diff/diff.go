@@ -33,7 +33,7 @@ import (
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/utils"
-	"github.com/alecthomas/chroma/quick"
+	"github.com/alecthomas/chroma/v3/quick"
 	"github.com/pmezard/go-difflib/difflib"
 	"github.com/spf13/cobra"
 )
