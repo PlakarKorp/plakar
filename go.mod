@@ -13,7 +13,7 @@ require (
 	github.com/PlakarKorp/integrations/tar v1.1.3
 	github.com/PlakarKorp/kloset v1.2.0-beta.1.0.20261215081556-7bfa8f6f529b
 	github.com/PlakarKorp/pkg v1.1.14
-	github.com/alecthomas/chroma v0.10.0
+	github.com/alecthomas/chroma/v3 v3.1.1
 	github.com/anacrolix/fuse v0.5.0
 	github.com/anthropics/anthropic-sdk-go v1.84.0
 	github.com/charmbracelet/bubbletea v1.3.11
@@ -81,8 +81,7 @@ require (
 	github.com/cockroachdb/redact v1.1.8 // indirect
 	github.com/cockroachdb/swiss v0.0.0-20260820225851-333444432258 // indirect
 	github.com/cockroachdb/tokenbucket v0.0.0-20250429170803-42689b6311bb // indirect
-	github.com/dlclark/regexp2 v1.12.0 // indirect
-	github.com/dlclark/regexp2/v2 v2.2.1 // indirect
+	github.com/dlclark/regexp2/v2 v2.10.1 // indirect
 	github.com/ebfe/bcrypt_pbkdf v0.0.0-20140212075826-3c8d2dcb253a // indirect
 	github.com/ericlagergren/polyval v0.0.0-20220411101811-e25bc10ba391 // indirect
 	github.com/ericlagergren/subtle v0.0.0-20220507045147-890d697da010 // indirect
