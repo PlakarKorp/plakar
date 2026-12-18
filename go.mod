@@ -5,13 +5,13 @@ go 1.26.10
 require (
 	github.com/PlakarKorp/go-human2duration v0.1.6
 	github.com/PlakarKorp/go-signify v0.1.0
-	github.com/PlakarKorp/integration-sdk v1.1.7
+	github.com/PlakarKorp/integration-sdk v1.1.8
 	github.com/PlakarKorp/integrations/fs v1.1.13
 	github.com/PlakarKorp/integrations/http v1.1.6
 	github.com/PlakarKorp/integrations/ptar v1.1.3
 	github.com/PlakarKorp/integrations/stdio v1.1.2
 	github.com/PlakarKorp/integrations/tar v1.1.3
-	github.com/PlakarKorp/kloset v1.2.0-beta.1.0.20261215081556-7bfa8f6f529b
+	github.com/PlakarKorp/kloset v1.2.0
 	github.com/PlakarKorp/pkg v1.1.14
 	github.com/alecthomas/chroma v0.10.0
 	github.com/anacrolix/fuse v0.5.0
