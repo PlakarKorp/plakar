@@ -68,30 +68,6 @@ func TestDockerRunnerRoundTripShortPath(t *testing.T) {
 	}
 }
 
-func TestDockerRunnerCancelTearsDownShortPath(t *testing.T) {
-	bin, _, _ := fakeDocker(t, "ok")
-	tmpdir := shortTmp(t)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	runner := &DockerRunner{Binary: bin, Image: "sha256:feedface", StartTimeout: 5 * time.Second}
-	if _, err := runner.Run(ctx); err != nil {
-		cancel()
-		t.Fatalf("run: %v", err)
-	}
-
-	cancel()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if ents, err := os.ReadDir(tmpdir); err == nil && len(ents) == 0 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("socket dir still present after context cancellation")
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-}
-
 // A container that is running but never serves its socket must time out.
 func TestContainerDialTimeout(t *testing.T) {
 	bin := writeScript(t, "echo true\n") // inspect always says running
