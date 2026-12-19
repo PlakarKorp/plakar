@@ -9,6 +9,7 @@ import (
 
 	"github.com/PlakarKorp/kloset/locate"
 	"github.com/PlakarKorp/kloset/repository"
+	"github.com/PlakarKorp/kloset/snapshot/header"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/utils"
@@ -74,13 +75,6 @@ func (cmd *DiagSnapshot) Execute(ctx *appcontext.AppContext, repo *repository.Re
 		fmt.Fprintf(ctx.Stdout, " - PublicKey: %s\n", base64.RawStdEncoding.EncodeToString(header.Identity.PublicKey))
 	}
 
-	fmt.Fprintf(ctx.Stdout, "VFS: %x\n", header.GetSource(0).VFS)
-
-	fmt.Fprintln(ctx.Stdout, "Importer:")
-	fmt.Fprintf(ctx.Stdout, " - Type: %s\n", utils.SanitizeText(header.GetSource(0).Importer.Type))
-	fmt.Fprintf(ctx.Stdout, " - Origin: %s\n", utils.SanitizeText(header.GetSource(0).Importer.Origin))
-	fmt.Fprintf(ctx.Stdout, " - Directory: %s\n", utils.SanitizeText(header.GetSource(0).Importer.Directory))
-
 	fmt.Fprintln(ctx.Stdout, "Context:")
 	fmt.Fprintf(ctx.Stdout, " - MachineID: %s\n", utils.SanitizeText(header.GetContext("MachineID")))
 	fmt.Fprintf(ctx.Stdout, " - Hostname: %s\n", utils.SanitizeText(header.GetContext("Hostname")))
@@ -93,35 +87,60 @@ func (cmd *DiagSnapshot) Execute(ctx *appcontext.AppContext, repo *repository.Re
 	fmt.Fprintf(ctx.Stdout, " - Client: %s\n", utils.SanitizeText(header.GetContext("Client")))
 	fmt.Fprintf(ctx.Stdout, " - CommandLine: %s\n", utils.SanitizeText(header.GetContext("CommandLine")))
 
-	fmt.Fprintln(ctx.Stdout, "Summary:")
-	fmt.Fprintf(ctx.Stdout, " - Directories: %d\n", header.GetSource(0).Summary.Directory.Directories+header.GetSource(0).Summary.Below.Directories)
-	fmt.Fprintf(ctx.Stdout, " - Files: %d\n", header.GetSource(0).Summary.Directory.Files+header.GetSource(0).Summary.Below.Files)
-	fmt.Fprintf(ctx.Stdout, " - Symlinks: %d\n", header.GetSource(0).Summary.Directory.Symlinks+header.GetSource(0).Summary.Below.Symlinks)
-	fmt.Fprintf(ctx.Stdout, " - Devices: %d\n", header.GetSource(0).Summary.Directory.Devices+header.GetSource(0).Summary.Below.Devices)
-	fmt.Fprintf(ctx.Stdout, " - Pipes: %d\n", header.GetSource(0).Summary.Directory.Pipes+header.GetSource(0).Summary.Below.Pipes)
-	fmt.Fprintf(ctx.Stdout, " - Sockets: %d\n", header.GetSource(0).Summary.Directory.Sockets+header.GetSource(0).Summary.Below.Sockets)
-	fmt.Fprintf(ctx.Stdout, " - Setuid: %d\n", header.GetSource(0).Summary.Directory.Setuid+header.GetSource(0).Summary.Below.Setuid)
-	fmt.Fprintf(ctx.Stdout, " - Setgid: %d\n", header.GetSource(0).Summary.Directory.Setgid+header.GetSource(0).Summary.Below.Setgid)
-	fmt.Fprintf(ctx.Stdout, " - Sticky: %d\n", header.GetSource(0).Summary.Directory.Sticky+header.GetSource(0).Summary.Below.Sticky)
+	var indent int
+	if len(header.Sources) > 1 {
+		indent = 2
+	}
+	for i, source := range header.Sources {
+		if indent > 0 {
+			fmt.Fprintf(ctx.Stdout, "Source %d:\n", i)
+		}
+		printSourceSummary(ctx, &source, indent)
+	}
 
-	fmt.Fprintf(ctx.Stdout, " - Objects: %d\n", header.GetSource(0).Summary.Directory.Objects+header.GetSource(0).Summary.Below.Objects)
-	fmt.Fprintf(ctx.Stdout, " - Chunks: %d\n", header.GetSource(0).Summary.Directory.Chunks+header.GetSource(0).Summary.Below.Chunks)
-	fmt.Fprintf(ctx.Stdout, " - MinSize: %s (%d bytes)\n", humanize.IBytes(min(header.GetSource(0).Summary.Directory.MinSize, header.GetSource(0).Summary.Below.MinSize)), min(header.GetSource(0).Summary.Directory.MinSize, header.GetSource(0).Summary.Below.MinSize))
-	fmt.Fprintf(ctx.Stdout, " - MaxSize: %s (%d bytes)\n", humanize.IBytes(max(header.GetSource(0).Summary.Directory.MaxSize, header.GetSource(0).Summary.Below.MaxSize)), max(header.GetSource(0).Summary.Directory.MaxSize, header.GetSource(0).Summary.Below.MaxSize))
-	fmt.Fprintf(ctx.Stdout, " - Size: %s (%d bytes)\n", humanize.IBytes(header.GetSource(0).Summary.Directory.Size+header.GetSource(0).Summary.Below.Size), header.GetSource(0).Summary.Directory.Size+header.GetSource(0).Summary.Below.Size)
-	fmt.Fprintf(ctx.Stdout, " - MinModTime: %s\n", time.Unix(min(header.GetSource(0).Summary.Directory.MinModTime, header.GetSource(0).Summary.Below.MinModTime), 0))
-	fmt.Fprintf(ctx.Stdout, " - MaxModTime: %s\n", time.Unix(max(header.GetSource(0).Summary.Directory.MaxModTime, header.GetSource(0).Summary.Below.MaxModTime), 0))
-	fmt.Fprintf(ctx.Stdout, " - MinEntropy: %f\n", min(header.GetSource(0).Summary.Directory.MinEntropy, header.GetSource(0).Summary.Below.MinEntropy))
-	fmt.Fprintf(ctx.Stdout, " - MaxEntropy: %f\n", max(header.GetSource(0).Summary.Directory.MaxEntropy, header.GetSource(0).Summary.Below.MaxEntropy))
-	fmt.Fprintf(ctx.Stdout, " - HiEntropy: %d\n", header.GetSource(0).Summary.Directory.HiEntropy+header.GetSource(0).Summary.Below.HiEntropy)
-	fmt.Fprintf(ctx.Stdout, " - LoEntropy: %d\n", header.GetSource(0).Summary.Directory.LoEntropy+header.GetSource(0).Summary.Below.LoEntropy)
-	fmt.Fprintf(ctx.Stdout, " - MIMEAudio: %d\n", header.GetSource(0).Summary.Directory.MIMEAudio+header.GetSource(0).Summary.Below.MIMEAudio)
-	fmt.Fprintf(ctx.Stdout, " - MIMEVideo: %d\n", header.GetSource(0).Summary.Directory.MIMEVideo+header.GetSource(0).Summary.Below.MIMEVideo)
-	fmt.Fprintf(ctx.Stdout, " - MIMEImage: %d\n", header.GetSource(0).Summary.Directory.MIMEImage+header.GetSource(0).Summary.Below.MIMEImage)
-	fmt.Fprintf(ctx.Stdout, " - MIMEText: %d\n", header.GetSource(0).Summary.Directory.MIMEText+header.GetSource(0).Summary.Below.MIMEText)
-	fmt.Fprintf(ctx.Stdout, " - MIMEApplication: %d\n", header.GetSource(0).Summary.Directory.MIMEApplication+header.GetSource(0).Summary.Below.MIMEApplication)
-	fmt.Fprintf(ctx.Stdout, " - MIMEOther: %d\n", header.GetSource(0).Summary.Directory.MIMEOther+header.GetSource(0).Summary.Below.MIMEOther)
-
-	fmt.Fprintf(ctx.Stdout, " - Errors: %d\n", header.GetSource(0).Summary.Directory.Errors+header.GetSource(0).Summary.Below.Errors)
 	return 0, nil
+}
+
+func printSourceSummary(ctx *appcontext.AppContext, source *header.Source, indent int) {
+	printLine := func(format string, a ...any) {
+		fmt.Fprint(ctx.Stdout, strings.Repeat(" ", indent))
+		fmt.Fprintf(ctx.Stdout, format+"\n", a...)
+	}
+	printLine("VFS: %x", source.VFS)
+
+	printLine("Importer:")
+	printLine(" - Type: %s", utils.SanitizeText(source.Importer.Type))
+	printLine(" - Origin: %s", utils.SanitizeText(source.Importer.Origin))
+	printLine(" - Directory: %s", utils.SanitizeText(source.Importer.Directory))
+
+	printLine("Summary:")
+	printLine(" - Directories: %d", source.Summary.Directory.Directories+source.Summary.Below.Directories)
+	printLine(" - Files: %d", source.Summary.Directory.Files+source.Summary.Below.Files)
+	printLine(" - Symlinks: %d", source.Summary.Directory.Symlinks+source.Summary.Below.Symlinks)
+	printLine(" - Devices: %d", source.Summary.Directory.Devices+source.Summary.Below.Devices)
+	printLine(" - Pipes: %d", source.Summary.Directory.Pipes+source.Summary.Below.Pipes)
+	printLine(" - Sockets: %d", source.Summary.Directory.Sockets+source.Summary.Below.Sockets)
+	printLine(" - Setuid: %d", source.Summary.Directory.Setuid+source.Summary.Below.Setuid)
+	printLine(" - Setgid: %d", source.Summary.Directory.Setgid+source.Summary.Below.Setgid)
+	printLine(" - Sticky: %d", source.Summary.Directory.Sticky+source.Summary.Below.Sticky)
+
+	printLine(" - Objects: %d", source.Summary.Directory.Objects+source.Summary.Below.Objects)
+	printLine(" - Chunks: %d", source.Summary.Directory.Chunks+source.Summary.Below.Chunks)
+	printLine(" - MinSize: %s (%d bytes)", humanize.IBytes(min(source.Summary.Directory.MinSize, source.Summary.Below.MinSize)), min(source.Summary.Directory.MinSize, source.Summary.Below.MinSize))
+	printLine(" - MaxSize: %s (%d bytes)", humanize.IBytes(max(source.Summary.Directory.MaxSize, source.Summary.Below.MaxSize)), max(source.Summary.Directory.MaxSize, source.Summary.Below.MaxSize))
+	printLine(" - Size: %s (%d bytes)", humanize.IBytes(source.Summary.Directory.Size+source.Summary.Below.Size), source.Summary.Directory.Size+source.Summary.Below.Size)
+	printLine(" - MinModTime: %s", time.Unix(min(source.Summary.Directory.MinModTime, source.Summary.Below.MinModTime), 0))
+	printLine(" - MaxModTime: %s", time.Unix(max(source.Summary.Directory.MaxModTime, source.Summary.Below.MaxModTime), 0))
+	printLine(" - MinEntropy: %f", min(source.Summary.Directory.MinEntropy, source.Summary.Below.MinEntropy))
+	printLine(" - MaxEntropy: %f", max(source.Summary.Directory.MaxEntropy, source.Summary.Below.MaxEntropy))
+	printLine(" - HiEntropy: %d", source.Summary.Directory.HiEntropy+source.Summary.Below.HiEntropy)
+	printLine(" - LoEntropy: %d", source.Summary.Directory.LoEntropy+source.Summary.Below.LoEntropy)
+	printLine(" - MIMEAudio: %d", source.Summary.Directory.MIMEAudio+source.Summary.Below.MIMEAudio)
+	printLine(" - MIMEVideo: %d", source.Summary.Directory.MIMEVideo+source.Summary.Below.MIMEVideo)
+	printLine(" - MIMEImage: %d", source.Summary.Directory.MIMEImage+source.Summary.Below.MIMEImage)
+	printLine(" - MIMEText: %d", source.Summary.Directory.MIMEText+source.Summary.Below.MIMEText)
+	printLine(" - MIMEApplication: %d", source.Summary.Directory.MIMEApplication+source.Summary.Below.MIMEApplication)
+	printLine(" - MIMEOther: %d", source.Summary.Directory.MIMEOther+source.Summary.Below.MIMEOther)
+
+	printLine(" - Errors: %d", source.Summary.Directory.Errors+source.Summary.Below.Errors)
 }
