@@ -362,7 +362,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 				},
 			})
 			if err != nil {
-				return 1, nil, objects.MAC{}, err
+				return 1, fmt.Errorf("locate parent snapshot: %w", err), objects.MAC{}, nil
 			}
 
 			if len(parentID) != 0 {
