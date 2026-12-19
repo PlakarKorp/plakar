@@ -117,24 +117,21 @@ func (cmd *Ls) list_snapshots(ctx *appcontext.AppContext, repo *repository.Repos
 			}
 		}
 
+		size, dirs := utils.SourcesSummary(snap.Header.Sources)
+		var uuid string
 		if !cmd.DisplayUUID {
-			fmt.Fprintf(ctx.Stdout, "%s %10s%10s%10s %s%s\n",
-				snap.Header.Timestamp.UTC().Format(time.RFC3339),
-				hex.EncodeToString(snap.Header.GetIndexShortID()),
-				humanize.IBytes(snap.Header.GetSource(0).Summary.Directory.Size+snap.Header.GetSource(0).Summary.Below.Size),
-				snap.Header.Duration.Round(time.Second),
-				utils.SanitizeText(snap.Header.GetSource(0).Importer.Directory),
-				tags)
+			uuid = hex.EncodeToString(snap.Header.GetIndexShortID())
 		} else {
 			indexID := snap.Header.GetIndexID()
-			fmt.Fprintf(ctx.Stdout, "%s %3s%10s%10s %s%s\n",
-				snap.Header.Timestamp.UTC().Format(time.RFC3339),
-				hex.EncodeToString(indexID[:]),
-				humanize.IBytes(snap.Header.GetSource(0).Summary.Directory.Size+snap.Header.GetSource(0).Summary.Below.Size),
-				snap.Header.Duration.Round(time.Second),
-				utils.SanitizeText(snap.Header.GetSource(0).Importer.Directory),
-				tags)
+			uuid = hex.EncodeToString(indexID[:])
 		}
+		fmt.Fprintf(ctx.Stdout, "%s %10s%10s%10s %s%s\n",
+			snap.Header.Timestamp.UTC().Format(time.RFC3339),
+			uuid,
+			humanize.IBytes(size),
+			snap.Header.Duration.Round(time.Second),
+			utils.SanitizeText(dirs),
+			tags)
 
 		snap.Close()
 	}

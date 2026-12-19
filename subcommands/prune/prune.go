@@ -210,11 +210,12 @@ func (cmd *Prune) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 		if tagList != "" {
 			tags = " tags=" + utils.SanitizeText(tagList)
 		}
+		size, dirs := utils.SourcesSummary(snap.Header.Sources)
 		prefix := fmt.Sprintf("%s %10s%10s %s%s",
 			snap.Header.Timestamp.UTC().Format(time.RFC3339),
 			hex.EncodeToString(snap.Header.GetIndexShortID()),
-			humanize.IBytes(snap.Header.GetSource(0).Summary.Directory.Size+snap.Header.GetSource(0).Summary.Below.Size),
-			utils.SanitizeText(snap.Header.GetSource(0).Importer.Directory),
+			humanize.IBytes(size),
+			utils.SanitizeText(dirs),
 			tags)
 		snap.Close()
 		entry := planEntry{prefix: prefix, id: id, key: r.Bucket, ts: snap.Header.Timestamp}

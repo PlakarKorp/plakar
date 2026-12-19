@@ -276,8 +276,10 @@ func (cmd *PkgCreate) Execute(ctx *appcontext.AppContext, _ *repository.Reposito
 		return 1, fmt.Errorf("failed to close the storage: %w", err)
 	}
 
-	if snap.Header.GetSource(0).Summary.Below.Errors != 0 {
-		return 1, fmt.Errorf("failed to package all the files")
+	for _, source := range snap.Header.Sources {
+		if source.Summary.Below.Errors != 0 {
+			return 1, fmt.Errorf("failed to package all the files")
+		}
 	}
 
 	fmt.Fprintf(ctx.Stdout, "Plugin created successfully: %s\n", cmd.Out)

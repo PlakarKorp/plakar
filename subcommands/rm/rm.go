@@ -126,12 +126,13 @@ func (cmd *Rm) Execute(ctx *appcontext.AppContext, repo *repository.Repository) 
 			if tagList != "" {
 				tags = " tags=" + utils.SanitizeText(tagList)
 			}
+			size, dirs := utils.SourcesSummary(snap.Header.Sources)
 			prefix := fmt.Sprintf("%s %10s%10s%10s %s%s",
 				snap.Header.Timestamp.UTC().Format(time.RFC3339),
 				hex.EncodeToString(snap.Header.GetIndexShortID()),
-				humanize.IBytes(snap.Header.GetSource(0).Summary.Directory.Size+snap.Header.GetSource(0).Summary.Below.Size),
+				humanize.IBytes(size),
 				snap.Header.Duration.Round(time.Second),
-				utils.SanitizeText(snap.Header.GetSource(0).Importer.Directory),
+				utils.SanitizeText(dirs),
 				tags)
 			snap.Close()
 			entries = append(entries, planEntry{prefix: prefix, id: id, key: key, ts: snap.Header.Timestamp})
