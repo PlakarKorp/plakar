@@ -77,7 +77,9 @@ func (c *Config) GetSource(name string) (map[string]string, bool) {
 		if err != nil {
 			return nil, false
 		}
-		res["location"] = location
+		if _, ok := kv["location"]; ok {
+			res["location"] = location
+		}
 		return res, ok
 	}
 }
@@ -100,7 +102,9 @@ func (c *Config) GetDestination(name string) (map[string]string, bool) {
 		if err != nil {
 			return nil, false
 		}
-		res["location"] = location
+		if _, ok := kv["location"]; ok {
+			res["location"] = location
+		}
 		return res, ok
 	}
 }
