@@ -26,7 +26,7 @@ import (
 // fakeCached stands in for the cached daemon on ctx.CacheDir/cached.sock so
 // that the index handler's RebuildStateFromStore call never spawns a real
 // daemon. It performs the version handshake, reads the request and then
-// either closes the connection (success) or answers with replyErr.
+// answers with success or with replyErr.
 func fakeCached(t *testing.T, ctx *appcontext.AppContext, replyErr string) {
 	t.Helper()
 
@@ -66,7 +66,9 @@ func fakeCached(t *testing.T, ctx *appcontext.AppContext, replyErr string) {
 				}
 				if replyErr != "" {
 					enc.Encode(&cached.ResponsePkt{Err: replyErr, ExitCode: 1})
+					return
 				}
+				enc.Encode(&cached.ResponsePkt{})
 			}(conn)
 		}
 	}()

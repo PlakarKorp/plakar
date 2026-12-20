@@ -62,9 +62,10 @@ func rebuildStateRequest(ctx *appcontext.AppContext, req *RequestPkt) (int, erro
 
 	response := &ResponsePkt{}
 	if err := client.dec.Decode(response); err != nil {
-		// The server closed the connection without a response packet.
+		// cached always answers, so EOF means it went away before the
+		// rebuild finished.
 		if err == io.EOF {
-			return 0, nil
+			return 1, errors.New("cached closed the connection without a response")
 		}
 		if err := ctx.Err(); err != nil {
 			return 1, err

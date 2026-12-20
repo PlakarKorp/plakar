@@ -279,17 +279,16 @@ func TestRebuildStateNonZeroExitNoError(t *testing.T) {
 func TestRebuildStateServerClosesAfterRequest(t *testing.T) {
 	ctx := newTestContext(t)
 
-	// Server reads the request then hangs up without replying. The decode loop
-	// hits io.EOF and returns success (code 0, nil err) per the current
-	// implementation.
+	// Server reads the request then hangs up without replying, as a cached
+	// that crashes or is killed during the rebuild does.
 	startFakeServer(t, ctx, serverBehavior{closeAfterRequest: true})
 
 	code, err := RebuildStateFromStore(ctx, uuid.New(), nil, false)
-	if err != nil {
-		t.Fatalf("unexpected error = %v", err)
+	if err == nil {
+		t.Fatal("expected an error when cached hangs up without a response")
 	}
-	if code != 0 {
-		t.Errorf("exit code = %d, want 0", code)
+	if code == 0 {
+		t.Error("exit code = 0, want non-zero")
 	}
 }
 
