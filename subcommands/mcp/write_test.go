@@ -72,6 +72,26 @@ func TestCreateBackup(t *testing.T) {
 	require.Equal(t, dir, out.Source)
 }
 
+func TestCreateBackupReportsScanErrors(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permission errors cannot be provoked as root")
+	}
+	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
+	defer ctx.Close()
+
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "hello.txt"), []byte("hello backup"), 0644))
+	locked := filepath.Join(dir, "locked")
+	require.NoError(t, os.Mkdir(locked, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(locked, "secret"), []byte("s"), 0o644))
+	require.NoError(t, os.Chmod(locked, 0))
+	t.Cleanup(func() { os.Chmod(locked, 0o755) })
+
+	// an incomplete snapshot must not be reported as a successful backup
+	_, err := createBackup(ctx, repo, createBackupInput{Source: dir})
+	require.ErrorContains(t, err, "errors during backup")
+}
+
 func TestCreateBackupDryRunWritesNothing(t *testing.T) {
 	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
 	defer ctx.Close()

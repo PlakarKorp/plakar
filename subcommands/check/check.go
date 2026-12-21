@@ -19,12 +19,14 @@ package check
 import (
 	"encoding/hex"
 	"fmt"
+	"time"
 
 	"github.com/PlakarKorp/kloset/locate"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/exitcodes"
+	"github.com/PlakarKorp/plakar/reporting"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -72,11 +74,16 @@ func (cmd *Check) Parse(ctx *appcontext.AppContext, args []string) error {
 }
 
 func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
+	status, _, err := cmd.ExecuteReport(ctx, repo)
+	return status, err
+}
+
+func (cmd *Check) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	var snapshots []string
 	if len(cmd.Snapshots) == 0 {
 		snapshotIDs, err := locate.LocateSnapshotIDs(repo, cmd.LocateOptions)
 		if err != nil {
-			return 1, err
+			return 1, nil, err
 		}
 		for _, snapshotID := range snapshotIDs {
 			snapshots = append(snapshots, fmt.Sprintf("%x:", snapshotID))
@@ -86,7 +93,7 @@ func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 			prefix, path := locate.ParseSnapshotPath(snapshotPath)
 			if prefix != "" {
 				if _, err := hex.DecodeString(prefix); err != nil {
-					return 1, fmt.Errorf("invalid snapshot prefix: %s", prefix)
+					return 1, nil, fmt.Errorf("invalid snapshot prefix: %s", prefix)
 				}
 			}
 
@@ -94,7 +101,7 @@ func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 			snapshotIDs, err := locate.LocateSnapshotIDs(repo, cmd.LocateOptions)
 			if err != nil {
 				fmt.Fprintln(ctx.Stderr, err)
-				return 1, err
+				return 1, nil, err
 			}
 
 			for _, snapshotID := range snapshotIDs {
@@ -109,9 +116,11 @@ func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 
 	checkCache, err := ctx.GetCache().Check()
 	if err != nil {
-		return 1, err
+		return 1, nil, err
 	}
 	defer checkCache.Close()
+
+	var ccr reporting.ChecksReport
 
 	// Each snapshot's Check emits its own "check" workflow, so the UI shows one
 	// progress view per snapshot; a run-spanning emitter would collapse them.
@@ -119,7 +128,7 @@ func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 	for _, arg := range snapshots {
 		snap, pathname, err := locate.OpenSnapshotByPath(repo, arg)
 		if err != nil {
-			return 1, err
+			return 1, nil, err
 		}
 
 		snap.SetCheckCache(checkCache)
@@ -136,15 +145,32 @@ func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 			}
 		}
 
+		snapStart := time.Now()
+		rbefore, wbefore := repo.RBytes(), repo.WBytes()
+
 		if err := snap.Check(pathname, opts); err != nil {
 			failed = true
 		}
 
 		if failed {
+			ccr.Errors++
 			failures++
 		}
 
+		ccr.Checks = append(ccr.Checks, reporting.CheckReport{
+			SnapshotID: snap.Header.Identifier[:],
+			Took:       time.Since(snapStart),
+			Store: reporting.StoreIO{
+				BytesRead:    repo.RBytes() - rbefore,
+				BytesWritten: repo.WBytes() - wbefore,
+			},
+		})
 		snap.Close()
+	}
+
+	report := &reporting.Report{
+		Type:  "check",
+		Check: &ccr,
 	}
 
 	if failures != 0 {
@@ -152,9 +178,9 @@ func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 		if failures == 1 {
 			snapshots = "snapshot"
 		}
-		return exitcodes.IntegrityFailure, fmt.Errorf("check failed for %d %s",
+		return exitcodes.IntegrityFailure, report, fmt.Errorf("check failed for %d %s",
 			failures, snapshots)
 	}
 
-	return 0, nil
+	return 0, report, nil
 }
