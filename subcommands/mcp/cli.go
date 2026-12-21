@@ -19,6 +19,7 @@ package mcp
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -168,9 +169,16 @@ func (cmd *Mcp) registerCLI(ctx *appcontext.AppContext, repo *repository.Reposit
 		if err != nil {
 			return nil, runOutput{}, err
 		}
-		// A failed command is a tool error that still carries its output:
-		// the model reads why from stderr instead of a bare failure.
-		return &mcp.CallToolResult{IsError: out.ExitCode != 0}, out, nil
+		// since go-sdk 1.9, AddTool drops `out` when IsError is set so we need to set the error in CallToolResult
+		ctr := &mcp.CallToolResult{}
+		if out.ExitCode != 0 {
+			outBytes, _ := json.Marshal(out)
+			ctr.IsError = true
+			ctr.Content = []mcp.Content{&mcp.TextContent{
+				Text: string(outBytes),
+			}}
+		}
+		return ctr, out, nil
 	})
 }
 

@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"sync"
 	"testing"
 
@@ -283,9 +284,13 @@ func TestPlakarToolOverMCP(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.True(t, res.IsError)
-	structured, ok = res.StructuredContent.(map[string]any)
+	require.Len(t, res.Content, 1)
+	text, ok := res.Content[0].(*mcp.TextContent)
 	require.True(t, ok)
-	require.NotEqual(t, float64(0), structured["exit_code"])
+	var failed map[string]any
+	require.NoError(t, json.Unmarshal([]byte(text.Text), &failed))
+	require.NotEqual(t, float64(0), failed["exit_code"])
+	require.NotEmpty(t, failed["stderr"])
 
 	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      "plakar",
