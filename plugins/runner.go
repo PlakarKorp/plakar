@@ -26,6 +26,7 @@ type NativeRunner struct {
 
 func (r *NativeRunner) Run(ctx context.Context) (net.Conn, error) {
 	cmd := exec.CommandContext(ctx, r.Path, r.Args...)
+	cmd.SysProcAttr = detachedProcAttr()
 	cmd.Stderr = r.Stderr
 	if cmd.Stderr == nil {
 		cmd.Stderr = os.Stderr
