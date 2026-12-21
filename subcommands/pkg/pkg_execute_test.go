@@ -16,8 +16,8 @@ import (
 	"testing"
 
 	ppkg "github.com/PlakarKorp/pkg"
+	"github.com/PlakarKorp/pkg/signify"
 	"github.com/PlakarKorp/plakar/appcontext"
-	"github.com/PlakarKorp/plakar/signify"
 	ptesting "github.com/PlakarKorp/plakar/testing"
 	"github.com/stretchr/testify/require"
 )
@@ -214,7 +214,13 @@ func TestPkgAddAllowUnsigned(t *testing.T) {
 	// The verifier rejects unsigned artifacts unless told otherwise.
 	verifier := signify.NewVerifier(signify.NewTrustStore())
 
-	e := newPkgEnv(t, &ppkg.Options{Verifier: verifier})
+	// Wired as setupPkgManager does.
+	var e *pkgEnv
+	e = newPkgEnv(t, &ppkg.Options{
+		Verifier: signify.AllowUnsigned(verifier, func(*ppkg.Artifact) bool {
+			return e.ctx.PkgAllowUnsigned()
+		}),
+	})
 	e.ctx.SetPkgVerifier(verifier)
 	file := e.buildPackage(t, e.ctx.CWD, "myplugin", "v1.2.3")
 
