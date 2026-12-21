@@ -25,7 +25,6 @@ import (
 	"github.com/PlakarKorp/kloset/hashing"
 	"github.com/PlakarKorp/kloset/locate"
 	"github.com/PlakarKorp/kloset/repository"
-	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/kloset/snapshot/vfs"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/subcommands"
@@ -77,26 +76,36 @@ type Digest struct {
 func (cmd *Digest) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
 	errors := 0
 	for _, snapshotPath := range cmd.Targets {
-		snap, pathname, err := locate.OpenSnapshotByPath(repo, snapshotPath)
+		ss, err := locate.OpenSourceByPath(repo, snapshotPath)
 		if err != nil {
 			ctx.GetLogger().Error("digest: %s: %s", snapshotPath, err)
 			errors++
 			continue
 		}
 
-		fs, err := snap.Filesystem()
-		if err != nil {
-			ctx.GetLogger().Error("digest: %s: %s", pathname, err)
-			errors++
-			snap.Close()
-			continue
+		snapshotId := fmt.Sprintf("%x", ss.Snapshot.Header.GetIndexShortID())
+		for _, sv := range ss.SourceViews {
+			snapshotIdAndSource := snapshotId
+			if len(ss.SourceViews) > 1 {
+				snapshotIdAndSource = snapshotIdAndSource + fmt.Sprintf("@%d", sv.Index())
+			}
+			fsc, err := sv.Filesystem()
+			if err != nil {
+				ctx.GetLogger().Error("digest: %s:%s: %s", snapshotIdAndSource, ss.Subpath, err)
+				errors++
+				ss.Snapshot.Close()
+				continue
+			}
+			sourcePath := ss.Subpath
+			if sourcePath == "" {
+				sourcePath = sv.Header().Importer.Directory
+			}
+			if err = cmd.displayDigests(ctx, fsc, repo, sourcePath); err != nil {
+				ctx.GetLogger().Error("digest: %s:%s: %s", snapshotIdAndSource, ss.Subpath, err)
+				errors++
+			}
+			ss.Snapshot.Close()
 		}
-
-		if err = cmd.displayDigests(ctx, fs, repo, snap, pathname); err != nil {
-			ctx.GetLogger().Error("digest: %s: %s", pathname, err)
-			errors++
-		}
-		snap.Close()
 	}
 
 	if errors != 0 {
@@ -105,7 +114,7 @@ func (cmd *Digest) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 	return 0, nil
 }
 
-func (cmd *Digest) displayDigests(ctx *appcontext.AppContext, fs *vfs.Filesystem, repo *repository.Repository, snap *snapshot.Snapshot, pathname string) error {
+func (cmd *Digest) displayDigests(ctx *appcontext.AppContext, fs *vfs.Filesystem, repo *repository.Repository, pathname string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -124,7 +133,7 @@ func (cmd *Digest) displayDigests(ctx *appcontext.AppContext, fs *vfs.Filesystem
 			if err != nil {
 				return err
 			}
-			if err := cmd.displayDigests(ctx, fs, repo, snap, path.Join(pathname, child.Stat().Name())); err != nil {
+			if err := cmd.displayDigests(ctx, fs, repo, path.Join(pathname, child.Stat().Name())); err != nil {
 				return err
 			}
 		}
@@ -134,10 +143,11 @@ func (cmd *Digest) displayDigests(ctx *appcontext.AppContext, fs *vfs.Filesystem
 		return nil
 	}
 
-	rd, err := snap.NewReader(pathname)
+	rd, err := fs.Open(pathname)
 	if err != nil {
 		return err
 	}
+
 	defer rd.Close()
 
 	algorithm := cmd.HashingFunction
