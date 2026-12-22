@@ -26,6 +26,8 @@ func TestMcpParseListenDefaultsToStdio(t *testing.T) {
 }
 
 func TestMcpParseListenLoopbackNeedsNoToken(t *testing.T) {
+	t.Setenv("PLAKAR_MCP_TOKEN", "")
+
 	for _, addr := range []string{"localhost:9877", "127.0.0.1:9877", "[::1]:9877"} {
 		t.Run(addr, func(t *testing.T) {
 			_, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
@@ -39,21 +41,45 @@ func TestMcpParseListenLoopbackNeedsNoToken(t *testing.T) {
 }
 
 // A bind reachable from off the host must not serve the repository to anyone
-// who can route to it just because -token was left off.
+// who can route to it just because PLAKAR_MCP_TOKEN was left unset.
 func TestMcpParseListenPublicRequiresToken(t *testing.T) {
 	for _, addr := range []string{"0.0.0.0:9877", ":9877", "192.0.2.1:9877", "example.com:9877"} {
 		t.Run(addr, func(t *testing.T) {
 			_, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
 			defer ctx.Close()
 
+			t.Setenv("PLAKAR_MCP_TOKEN", "")
 			cmd := &Mcp{}
 			err := cmd.Parse(ctx, []string{"-listen", addr})
 			require.ErrorContains(t, err, "beyond this host")
+			require.ErrorContains(t, err, "PLAKAR_MCP_TOKEN")
 
+			t.Setenv("PLAKAR_MCP_TOKEN", "s3cret")
 			cmd = &Mcp{}
-			require.NoError(t, cmd.Parse(ctx, []string{"-listen", addr, "-token", "s3cret"}))
+			require.NoError(t, cmd.Parse(ctx, []string{"-listen", addr}))
 		})
 	}
+}
+
+// The command line is recorded in the header of every snapshot the server
+// creates, so the token must not be accepted there.
+func TestMcpParseRefusesTokenFlag(t *testing.T) {
+	_, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
+	defer ctx.Close()
+
+	cmd := &Mcp{}
+	err := cmd.Parse(ctx, []string{"-listen", "localhost:9877", "-token", "s3cret"})
+	require.ErrorContains(t, err, "token")
+}
+
+// The variable may be exported for another server: stdio has no use for it.
+func TestMcpParseStdioIgnoresToken(t *testing.T) {
+	_, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
+	defer ctx.Close()
+
+	t.Setenv("PLAKAR_MCP_TOKEN", "s3cret")
+	cmd := &Mcp{}
+	require.NoError(t, cmd.Parse(ctx, []string{}))
 }
 
 // -listen https://host is the natural mistake; it has to name the fix.
@@ -76,7 +102,6 @@ func TestMcpParseListenRejectsBadAddr(t *testing.T) {
 
 func TestMcpParseHTTPFlagsRequireListen(t *testing.T) {
 	for _, args := range [][]string{
-		{"-token", "s3cret"},
 		{"-cert", "/nonexistent.pem", "-key", "/nonexistent.key"},
 	} {
 		_, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
@@ -108,7 +133,8 @@ func TestServeHTTPServesTools(t *testing.T) {
 	snapID := hex.EncodeToString(snap.Header.GetIndexShortID())
 	snap.Close()
 
-	cmd := &Mcp{MaxOutput: 1 << 20, ListenAddr: "127.0.0.1:0", Token: "s3cret"}
+	t.Setenv("PLAKAR_MCP_TOKEN", "s3cret")
+	cmd := &Mcp{MaxOutput: 1 << 20, ListenAddr: "127.0.0.1:0"}
 	url, wait := startTestServer(t, ctx, cmd, repo)
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v1"}, nil)
@@ -152,13 +178,38 @@ func TestServeHTTPRequiresToken(t *testing.T) {
 	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
 	defer ctx.Close()
 
-	cmd := &Mcp{MaxOutput: 1 << 20, ListenAddr: "127.0.0.1:0", Token: "s3cret"}
+	t.Setenv("PLAKAR_MCP_TOKEN", "s3cret")
+	cmd := &Mcp{MaxOutput: 1 << 20, ListenAddr: "127.0.0.1:0"}
 	url, wait := startTestServer(t, ctx, cmd, repo)
 
 	resp, err := http.Post(url, "application/json", bytes.NewReader(nil))
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+
+	wrong := &http.Client{Transport: bearer{token: "wrong"}}
+	resp, err = wrong.Post(url, "application/json", bytes.NewReader(nil))
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+
+	ctx.Cancel(context.Canceled)
+	require.NoError(t, <-wait)
+}
+
+// Loopback without a token serves clients that send none.
+func TestServeHTTPWithoutToken(t *testing.T) {
+	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
+	defer ctx.Close()
+
+	t.Setenv("PLAKAR_MCP_TOKEN", "")
+	cmd := &Mcp{MaxOutput: 1 << 20}
+	url, wait := startTestServer(t, ctx, cmd, repo)
+
+	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v1"}, nil)
+	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: url}, nil)
+	require.NoError(t, err)
+	require.NoError(t, session.Close())
 
 	ctx.Cancel(context.Canceled)
 	require.NoError(t, <-wait)
@@ -208,7 +259,8 @@ func TestServeHTTPShutsDownWithClientAttached(t *testing.T) {
 	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
 	defer ctx.Close()
 
-	cmd := &Mcp{MaxOutput: 1 << 20, Token: "s3cret"}
+	t.Setenv("PLAKAR_MCP_TOKEN", "s3cret")
+	cmd := &Mcp{MaxOutput: 1 << 20}
 	url, wait := startTestServer(t, ctx, cmd, repo)
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v1"}, nil)
@@ -236,7 +288,8 @@ func TestServeHTTPKeepsWriteToolsGated(t *testing.T) {
 	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
 	defer ctx.Close()
 
-	cmd := &Mcp{MaxOutput: 1 << 20, Token: "s3cret"}
+	t.Setenv("PLAKAR_MCP_TOKEN", "s3cret")
+	cmd := &Mcp{MaxOutput: 1 << 20}
 	url, wait := startTestServer(t, ctx, cmd, repo)
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v1"}, nil)

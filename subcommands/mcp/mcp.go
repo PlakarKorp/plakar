@@ -50,14 +50,13 @@ type Mcp struct {
 	AllowSync    bool
 	RestoreRoot  string
 	ListenAddr   string
-	Token        string
 	Cert         string
 	Key          string
 }
 
 func (cmd *Mcp) CobraCommand() *cobra.Command {
 	c := &cobra.Command{
-		Use:   "mcp [-listen ADDR [-token TOKEN] [-cert FILE -key FILE]] [-max-output SIZE] [-allow-backup] [-allow-delete] [-allow-sync] [-allow-restore -restore-root DIR]",
+		Use:   "mcp [-listen ADDR [-cert FILE -key FILE]] [-max-output SIZE] [-allow-backup] [-allow-delete] [-allow-sync] [-allow-restore -restore-root DIR]",
 		Short: "serve the repository over the Model Context Protocol",
 	}
 	c.Flags().Int64Var(&cmd.MaxOutput, "max-output", DefaultMaxOutput, "maximum size of the output of a command, and of a file served as a resource")
@@ -67,7 +66,6 @@ func (cmd *Mcp) CobraCommand() *cobra.Command {
 	c.Flags().StringVar(&cmd.RestoreRoot, "restore-root", "", "directory restores are confined to, required with -allow-restore")
 	c.Flags().BoolVar(&cmd.AllowSync, "allow-sync", false, "enable the sync tool, allowing clients to push snapshots to a peer repository from the configuration")
 	c.Flags().StringVar(&cmd.ListenAddr, "listen", "", "address to serve MCP over HTTP on, e.g. localhost:9877; stdio is used when unset")
-	c.Flags().StringVar(&cmd.Token, "token", "", "bearer token required from HTTP clients, required with -listen unless the address is loopback")
 	c.Flags().StringVar(&cmd.Cert, "cert", "", "full certificate chain, serves HTTPS with -key")
 	c.Flags().StringVar(&cmd.Key, "key", "", "certificate private key, serves HTTPS with -cert")
 	return c
@@ -114,15 +112,13 @@ func (cmd *Mcp) Parse(ctx *appcontext.AppContext, args []string) error {
 		return fmt.Errorf("cert and key must be given together")
 	}
 
+	token := os.Getenv("PLAKAR_MCP_TOKEN")
 	if cmd.ListenAddr == "" {
-		if cmd.Token != "" {
-			return fmt.Errorf("token requires -listen")
-		}
 		if cmd.Cert != "" {
 			return fmt.Errorf("cert and key require -listen")
 		}
 	} else {
-		if err := cmd.parseListenAddr(); err != nil {
+		if err := cmd.parseListenAddr(token); err != nil {
 			return err
 		}
 	}
@@ -220,8 +216,9 @@ func (cmd *Mcp) serveHTTP(ctx *appcontext.AppContext, server *mcp.Server) (int, 
 		nil,
 	)
 
+	token := os.Getenv("PLAKAR_MCP_TOKEN")
 	httpServer := &http.Server{
-		Handler: httpd.Auth(cmd.Token, handler),
+		Handler: httpd.Auth(token, handler),
 	}
 
 	// Bind before announcing, so a port already in use reports the failure
@@ -276,7 +273,7 @@ func (cmd *Mcp) serveHTTP(ctx *appcontext.AppContext, server *mcp.Server) (int, 
 // The flag takes a bind address, not a URL, but "-listen https://host/path" is
 // the natural thing to try: say so plainly instead of failing later in
 // net.Listen with a message about a missing port.
-func (cmd *Mcp) parseListenAddr() error {
+func (cmd *Mcp) parseListenAddr(token string) error {
 	if strings.Contains(cmd.ListenAddr, "://") {
 		return fmt.Errorf("listen takes an address to bind, not a URL: try -listen %s",
 			defaultListenAddr)
@@ -292,10 +289,10 @@ func (cmd *Mcp) parseListenAddr() error {
 	// set is whoever is already on the machine, which is the same set that
 	// could run plakar directly, so a token stays optional there. Any wider
 	// bind puts those tools on the network, and going unauthenticated has to be
-	// spelled out rather than fallen into by leaving a flag off.
-	if cmd.Token == "" && !utils.IsLoopbackHost(host) {
+	// spelled out rather than fallen into by leaving the token env var off.
+	if token == "" && !utils.IsLoopbackHost(host) {
 		return fmt.Errorf("listen on %s exposes the repository beyond this host: "+
-			"set -token, or bind a loopback address such as %s",
+			"set PLAKAR_MCP_TOKEN env var, or bind a loopback address such as %s",
 			cmd.ListenAddr, defaultListenAddr)
 	}
 
