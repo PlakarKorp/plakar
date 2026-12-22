@@ -89,6 +89,11 @@ func shouldCheckUpdate(cachedir string) bool {
 	return true
 }
 
+const (
+	updateCheckTimeout = 10 * time.Second
+	updateFeedMaxSize  = 4 << 20
+)
+
 func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 	if !shouldCheckUpdate(cachedir) {
 		return
@@ -101,7 +106,7 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 
 	req.Header.Set("User-Agent", fmt.Sprintf("plakar/%s (%s/%s)", VERSION, runtime.GOOS, runtime.GOARCH))
 
-	client := http.Client{}
+	client := http.Client{Timeout: updateCheckTimeout}
 	res, err := client.Do(req)
 	if err != nil {
 		return
@@ -109,7 +114,7 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 	defer res.Body.Close()
 
 	var feed []atom.Feed
-	err = xml.NewDecoder(res.Body).Decode(&feed)
+	err = xml.NewDecoder(io.LimitReader(res.Body, updateFeedMaxSize)).Decode(&feed)
 	if err != nil {
 		return
 	}
