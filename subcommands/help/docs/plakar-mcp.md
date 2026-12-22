@@ -12,7 +12,7 @@ PLAKAR-MCP(1) - General Commands Manual
 \[**-allow-restore**&nbsp;**-restore-root**&nbsp;*directory*]
 \[**-allow-sync**]
 \[**-max-output**&nbsp;*size*]
-\[**-listen**&nbsp;*address*&nbsp;\[**-token**&nbsp;*token*]]
+\[**-listen**&nbsp;*address*]
 \[**-cert**&nbsp;*file*&nbsp;**-key**&nbsp;*file*]
 
 # DESCRIPTION
@@ -189,16 +189,6 @@ The options are as follows:
 > not as a URL.
 > When unset, the server speaks stdio.
 
-**-token** *token*
-
-> Require
-> **Authorization: Bearer** *token*
-> from HTTP clients.
-> Mandatory with
-> **-listen**
-> unless the address is a loopback one, because the tools reach the repository
-> and a wider bind offers them to anything that can route to the address.
-
 **-cert** *file*, **-key** *file*
 
 > Serve HTTPS with this certificate chain and private key.
@@ -237,6 +227,19 @@ The write tools are:
 > Requires
 > **-allow-sync**.
 
+# ENVIRONMENT
+
+`PLAKAR_MCP_TOKEN`
+
+> Authorization Bearer token that HTTP clients must provide in order to
+> interact with
+> **plakar mcp**.
+> Mandatory with
+> **-listen**
+> unless the address is a loopback one, because the tools reach the repository
+> and a wider bind offers them to anything that can route to the address.
+> The token is read from the environment.
+
 # EXAMPLES
 
 Serve the default Kloset store, as an MCP client would:
@@ -260,9 +263,10 @@ than spawning the server:
 
 	$ plakar mcp -listen localhost:9877
 
-Serve over HTTPS to other hosts, requiring a bearer token:
+Serve over HTTPS to other hosts, requiring the bearer token set in
+`PLAKAR_MCP_TOKEN`:
 
-	$ plakar mcp -listen 0.0.0.0:9877 -token s3cret     -cert /etc/ssl/plakar.pem -key /etc/ssl/plakar.key
+	$ plakar mcp -listen 0.0.0.0:9877     -cert /etc/ssl/plakar.pem -key /etc/ssl/plakar.key
 
 # DIAGNOSTICS
 
