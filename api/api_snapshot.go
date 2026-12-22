@@ -508,9 +508,9 @@ func (ui *uiserver) snapshotVFSChildren(w http.ResponseWriter, r *http.Request) 
 	}
 
 	var i int64
-	for child := range iter {
-		if child == nil {
-			break
+	for child, err := range iter {
+		if err != nil {
+			return err
 		}
 		if i < offset {
 			i++
