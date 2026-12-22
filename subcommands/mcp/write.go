@@ -42,6 +42,7 @@ type createBackupOutput struct {
 	Snapshot string `json:"snapshot,omitempty" jsonschema:"short ID of the snapshot that was created, empty on a dry run"`
 	Source   string `json:"source" jsonschema:"source that was backed up"`
 	DryRun   bool   `json:"dry_run" jsonschema:"whether this was a dry run, in which case nothing was written"`
+	Warning  string `json:"warning,omitempty" jsonschema:"problems that did not stop the backup, such as files that could not be read"`
 }
 
 // removeSnapshotsInput mirrors "plakar rm", restricted to explicit IDs: a
@@ -110,10 +111,11 @@ func createBackup(ctx *appcontext.AppContext, repo *repository.Repository, in cr
 	if report == nil || report.Backup == nil || len(report.Backup.SnapshotID) < 4 {
 		return createBackupOutput{}, fmt.Errorf("backup completed without reporting a snapshot")
 	}
-	// Entries that could not be read do not fail the backup, but the caller
-	// must not take the snapshot for a complete copy of the source.
+	// Entries that could not be read do not fail the backup: the snapshot is
+	// committed, so its ID is reported along with a warning that tells the
+	// caller it is not a complete copy of the source.
 	if report.Backup.Errors > 0 {
-		return createBackupOutput{}, fmt.Errorf("%d errors during backup", report.Backup.Errors)
+		out.Warning = fmt.Sprintf("%d errors during backup", report.Backup.Errors)
 	}
 
 	// The snapshot MAC is the header identifier, so its first four bytes
