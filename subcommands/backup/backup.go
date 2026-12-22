@@ -417,7 +417,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 	}
 
 	if cmd.OptCheck {
-		_, err := cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, ctx.StoreConfig, false)
+		_, err := cached.RebuildStateFromStore(ctx, repo.CacheID(), ctx.StoreConfig, false)
 		if err != nil {
 			return 1, fmt.Errorf("failed to rebuild state: %w", err), objects.MAC{}, nil
 		}
@@ -578,7 +578,7 @@ var stateRefresher = func(ctx *appcontext.AppContext, repo *repository.Repositor
 	return func(mac objects.MAC, finalRefresh bool) error {
 		// If we are in the final refresh, turn this request into a fire and
 		// forget one, to improve the UX.
-		_, err := cached.RebuildStateFromStateFile(ctx, mac, repo.Configuration().RepositoryID, ctx.StoreConfig, finalRefresh)
+		_, err := cached.RebuildStateFromStateFile(ctx, mac, repo.CacheID(), ctx.StoreConfig, finalRefresh)
 		return err
 	}
 }
