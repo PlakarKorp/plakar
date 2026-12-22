@@ -47,6 +47,9 @@ type OpenFn func(ctx context.Context, snapshot string) (fs.FS, error)
 
 const rebuildInterval = 10 * time.Second
 
+// Each open file holds read-ahead buffers, bound memory by limiting clients count
+const maxClientCount = 16
+
 // Holds the candidate list of snapshots, and refreshes from store with
 // debouncing.
 type snapList struct {
@@ -173,6 +176,7 @@ func ExecuteHTTP(ctx *appcontext.AppContext, repo *repository.Repository, mountp
 		handler = http.FileServer(http.FS(chrootfs))
 	}
 	handler = sameOriginOnly(handler)
+	handler = limitTransfersHandler(handler, chrootfs != nil, maxClientCount)
 
 	srv := &http.Server{
 		Addr:    addr,
@@ -219,12 +223,38 @@ func sameOriginOnly(next http.Handler) http.Handler {
 	})
 }
 
+func limitTransfersHandler(next http.Handler, chroot bool, limit int) http.Handler {
+	slots := make(chan struct{}, limit)
+	return http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+		// keep listing query out of the limited client slots
+		if !chroot && cleanPath(req.URL.Path) == "/" {
+			next.ServeHTTP(writer, req)
+			return
+		}
+
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		default:
+			writer.Header().Set("Retry-After", "10")
+			http.Error(writer, "too many concurrent transfers", http.StatusServiceUnavailable)
+			return
+		}
+		next.ServeHTTP(writer, req)
+	})
+}
+
+func cleanPath(urlPath string) string {
+	p := path.Clean(urlPath)
+	if p == "." {
+		p = "/"
+	}
+	return p
+}
+
 func NewDynamicSnapshotHandler(list ListFn, open OpenFn) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := path.Clean(r.URL.Path)
-		if p == "." {
-			p = "/"
-		}
+		p := cleanPath(r.URL.Path)
 
 		if p == "/" {
 			list(r.Context(), w, r)
