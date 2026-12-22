@@ -228,6 +228,28 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 		opts.ForcedTimestamp = cmd.ForcedTimestamp
 	}
 
+	// With --onto, the importer gets the metadata that its previous run
+	// returned, so that it can carry on from there.
+	var prevSnap *snapshot.Snapshot
+	var prevContext map[string]string
+	if cmd.Onto != "" {
+		prevSnapID, err := locate.LocateSnapshotByPrefix(repo, cmd.Onto)
+		if err != nil {
+			return 1, err, objects.NilMac, nil
+		}
+
+		prevSnap, err = snapshot.Load(repo, prevSnapID)
+		if err != nil {
+			return 1, err, objects.NilMac, nil
+		}
+		defer prevSnap.Close()
+
+		prevContext = make(map[string]string)
+		for _, kv := range prevSnap.Header.Sources[0].Context {
+			prevContext[kv.Key] = kv.Value
+		}
+	}
+
 	sourcesPerOrig := make(map[string][]importer.Importer)
 	// If we are doing a fake run for statistics instantiate separate importers,
 	// otherwise it makes plugin development harder than needed.
@@ -275,6 +297,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 		importerOpts := ctx.ImporterOpts()
 		importerOpts.Excludes = cmd.Excludes
 		importerOpts.NoXattr = cmd.NoXattr
+		importerOpts.Context = prevContext
 
 		imp, err := importer.NewImporter(ctx.GetInner(), importerOpts, cmdOptsCopy)
 		if err != nil {
@@ -382,18 +405,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 			}
 		}
 
-		if cmd.Onto != "" {
-			prevSnapID, err := locate.LocateSnapshotByPrefix(repo, cmd.Onto)
-			if err != nil {
-				return 0, err, objects.NilMac, nil
-			}
-
-			prevSnap, err := snapshot.Load(repo, prevSnapID)
-			if err != nil {
-				return 0, err, objects.NilMac, nil
-			}
-
-
+		if prevSnap != nil {
 			source.PreviousSnap = prevSnap
 		}
 
