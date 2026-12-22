@@ -23,6 +23,8 @@ github.com/PlakarKorp/go-signify v0.1.0 h1:kdoOKOLFm3TV8iiLWv4I+Rj0xkz+5yRvAyhE7
 github.com/PlakarKorp/go-signify v0.1.0/go.mod h1:3s+TD9DBxuBmEJGADEYLZ5ax2SwjgcO3ofrfCtqC8/E=
 github.com/PlakarKorp/integration-sdk v1.1.8 h1:1ijXXnWsP6vCRs0YBfdNV6P49T4EtQte0sZ1HY8Z7s0=
 github.com/PlakarKorp/integration-sdk v1.1.8/go.mod h1:y6fNrqPDScbKaPEI/nSxvUR1cUSoDmefJNgtko8u4Xw=
+github.com/PlakarKorp/integration-sdk v1.1.9-0.20261222093330-72cacf642e6b h1:zcZbDmN4XATa7yWIjwDZFvKVpWa2QOhKVf8ue9JIUek=
+github.com/PlakarKorp/integration-sdk v1.1.9-0.20261222093330-72cacf642e6b/go.mod h1:y6fNrqPDScbKaPEI/nSxvUR1cUSoDmefJNgtko8u4Xw=
 github.com/PlakarKorp/integrations/fs v1.1.13 h1:cq1VV7Qal3dAaG6gGV45biNoDcXYwve3pneRtRa1IeE=
 github.com/PlakarKorp/integrations/fs v1.1.13/go.mod h1:6/lVAx3camjxatMc7u2Elw6nlyBbI9JupH+qCsUJRvU=
 github.com/PlakarKorp/integrations/http v1.1.6 h1:ImHvAy4xRH3X3WofPhW+e6p+E2Fii6SQ3oODpsT1dVA=
