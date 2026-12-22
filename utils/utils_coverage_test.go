@@ -41,9 +41,9 @@ func TestGetPassphraseFromCommandEmptyOutputError(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("uses /bin/sh syntax")
 	}
-	// No output -> zero lines -> "too many lines" (lines != 1).
 	_, err := GetPassphraseFromCommand("true")
 	require.Error(t, err)
+	require.NotContains(t, err.Error(), "too many lines")
 }
 
 func TestGetPassphraseFromCommandFailingCmd(t *testing.T) {
