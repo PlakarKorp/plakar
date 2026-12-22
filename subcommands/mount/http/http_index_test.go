@@ -72,7 +72,7 @@ func fakeCached(t *testing.T, ctx *appcontext.AppContext, replyErr string) {
 	}()
 }
 
-func startHTTP(t *testing.T, ctx *appcontext.AppContext, repo *repository.Repository) string {
+func startHTTP(t *testing.T, ctx *appcontext.AppContext, repo *repository.Repository, opts ...locate.Option) string {
 	t.Helper()
 	addr := freePort(t)
 	type result struct {
@@ -81,7 +81,7 @@ func startHTTP(t *testing.T, ctx *appcontext.AppContext, repo *repository.Reposi
 	}
 	done := make(chan result, 1)
 	go func() {
-		status, err := ExecuteHTTP(ctx, repo, "http://"+addr, locate.NewDefaultLocateOptions(), nil, "")
+		status, err := ExecuteHTTP(ctx, repo, "http://"+addr, locate.NewDefaultLocateOptions(opts...), nil, "")
 		done <- result{status, err}
 	}()
 	t.Cleanup(func() {
@@ -158,7 +158,7 @@ func TestExecuteHTTPIndexRebuildFailure(t *testing.T) {
 
 	status, body := get(t, base+"/")
 	require.Equal(t, http.StatusInternalServerError, status)
-	require.Contains(t, body, "failed to rebuild state")
+	require.Contains(t, body, "failed to build candidate snapshot list")
 }
 
 func TestExecuteHTTPServesFileFromSnapshot(t *testing.T) {
@@ -171,6 +171,7 @@ func TestExecuteHTTPServesFileFromSnapshot(t *testing.T) {
 	dir := snap.Header.GetSource(0).Importer.Directory
 	snap.Close()
 
+	fakeCached(t, ctx, "")
 	base := startHTTP(t, ctx, repo)
 
 	status, body := get(t, base+"/"+hex.EncodeToString(id[:])+dir+"/subdir/hello.txt")
@@ -180,8 +181,63 @@ func TestExecuteHTTPServesFileFromSnapshot(t *testing.T) {
 
 func TestExecuteHTTPUnknownSnapshot(t *testing.T) {
 	repo, ctx := ptesting.GenerateRepository(t, nil, nil, nil)
+	fakeCached(t, ctx, "")
 	base := startHTTP(t, ctx, repo)
 
 	status, _ := get(t, base+"/"+strings.Repeat("ab", 32)+"/")
+	require.Equal(t, http.StatusNotFound, status)
+}
+
+// The locate options apply to the snapshot named in the URL, not only to the
+// index.
+func TestExecuteHTTPUnselectedSnapshot(t *testing.T) {
+	repo, ctx := ptesting.GenerateRepository(t, nil, nil, nil)
+	var urls []string
+	for range 2 {
+		snap := ptesting.GenerateSnapshot(t, repo, []ptesting.MockFile{
+			ptesting.NewMockFile("hello.txt", 0644, "hello"),
+		})
+		urls = append(urls, fmt.Sprintf("/%x%s/hello.txt", snap.Header.Identifier, snap.Header.GetSource(0).Importer.Directory))
+		snap.Close()
+	}
+
+	fakeCached(t, ctx, "")
+	base := startHTTP(t, ctx, repo, locate.WithLatest(true))
+
+	status, _ := get(t, base+urls[0])
+	require.Equal(t, http.StatusNotFound, status)
+
+	status, body := get(t, base+urls[1])
+	require.Equal(t, http.StatusOK, status)
+	require.Equal(t, "hello", body)
+}
+
+// The data of a removed snapshot is still in the repository, but the mount
+// must not serve it. The index refreshes the list, so once it is requested the
+// removal shows without waiting for rebuildInterval.
+func TestExecuteHTTPRemovedSnapshot(t *testing.T) {
+	repo, ctx := ptesting.GenerateRepository(t, nil, nil, nil)
+	snap := ptesting.GenerateSnapshot(t, repo, []ptesting.MockFile{
+		ptesting.NewMockFile("hello.txt", 0644, "hello"),
+	})
+	id := snap.Header.Identifier
+	url := fmt.Sprintf("/%x%s/hello.txt", id, snap.Header.GetSource(0).Importer.Directory)
+	snap.Close()
+
+	ctx.StoreConfig = map[string]string{"location": "fs://" + repo.Root()}
+	ptesting.StartCached(t, ctx)
+	base := startHTTP(t, ctx, repo)
+
+	status, body := get(t, base+url)
+	require.Equal(t, http.StatusOK, status)
+	require.Equal(t, "hello", body)
+
+	require.NoError(t, repo.DeleteSnapshot(id))
+
+	status, body = get(t, base+"/")
+	require.Equal(t, http.StatusOK, status)
+	require.NotContains(t, body, hex.EncodeToString(id[:]))
+
+	status, _ = get(t, base+url)
 	require.Equal(t, http.StatusNotFound, status)
 }

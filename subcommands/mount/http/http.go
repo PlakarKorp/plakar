@@ -26,8 +26,10 @@ import (
 	"net"
 	"net/http"
 	"path"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PlakarKorp/kloset/locate"
@@ -43,6 +45,61 @@ import (
 type ListFn func(ctx context.Context, w http.ResponseWriter, r *http.Request)
 type OpenFn func(ctx context.Context, snapshot string) (fs.FS, error)
 
+const rebuildInterval = 10 * time.Second
+
+// Holds the candidate list of snapshots, and refreshes from store with
+// debouncing.
+type snapList struct {
+	ctx           *appcontext.AppContext
+	repo          *repository.Repository
+	locateOptions *locate.LocateOptions
+
+	mtx         sync.Mutex
+	ids         []objects.MAC
+	lastRebuild time.Time
+}
+
+func (s *snapList) Get() ([]objects.MAC, error) {
+	s.mtx.Lock()
+	defer s.mtx.Unlock()
+
+	if err := s.rebuild(); err != nil {
+		return nil, err
+	}
+
+	return s.ids, nil
+}
+
+// This is the hotpath (called on every file), so we only debounce here.
+func (s *snapList) Has(mac objects.MAC) (bool, error) {
+	s.mtx.Lock()
+	defer s.mtx.Unlock()
+
+	if time.Since(s.lastRebuild) > rebuildInterval {
+		if err := s.rebuild(); err != nil {
+			return false, err
+		}
+	}
+
+	return slices.Contains(s.ids, mac), nil
+}
+
+func (s *snapList) rebuild() error {
+	_, err := cached.RebuildStateFromStore(s.ctx, s.repo.Configuration().RepositoryID, s.ctx.StoreConfig, false)
+	if err != nil {
+		return err
+	}
+
+	ids, _, err := locate.Match(s.repo, s.locateOptions)
+	if err != nil {
+		return err
+	}
+
+	s.ids = ids
+	s.lastRebuild = time.Now()
+	return nil
+}
+
 // ExecuteHTTP serves the snapshots over HTTP at mountpoint. The files it
 // serves are decrypted, so unless token is empty every request must carry
 // it as an Authorization Bearer header.
@@ -50,17 +107,14 @@ func ExecuteHTTP(ctx *appcontext.AppContext, repo *repository.Repository, mountp
 	addr := strings.TrimPrefix(mountpoint, "http://")
 
 	var handler http.Handler
+
+	lister := &snapList{ctx: ctx, repo: repo, locateOptions: locateOptions}
+
 	handler = NewDynamicSnapshotHandler(
 		func(innertctx context.Context, w http.ResponseWriter, r *http.Request) {
-			_, err := cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, ctx.StoreConfig, false)
+			snapshotIDs, err := lister.Get()
 			if err != nil {
-				http.Error(w, "failed to rebuild state", http.StatusInternalServerError)
-				return
-			}
-
-			snapshotIDs, _, err := locate.Match(repo, locateOptions)
-			if err != nil {
-				http.Error(w, "failed to list snapshots", http.StatusInternalServerError)
+				http.Error(w, "failed to build candidate snapshot list", http.StatusInternalServerError)
 				return
 			}
 
@@ -95,6 +149,16 @@ func ExecuteHTTP(ctx *appcontext.AppContext, repo *repository.Repository, mountp
 			if len(snapshotID) != len(objects.MAC{}) {
 				return nil, fmt.Errorf("invalid snapshot id %q", snapshotID_string)
 			}
+
+			has, err := lister.Has(objects.MAC(snapshotID))
+			if err != nil {
+				return nil, fmt.Errorf("failed to build candidate list: %w", err)
+			}
+
+			if !has {
+				return nil, fs.ErrNotExist
+			}
+
 			snap, err := snapshot.Load(repo, objects.MAC(snapshotID))
 			if err != nil {
 				return nil, err
