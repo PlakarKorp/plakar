@@ -209,6 +209,9 @@ func GetPassphraseFromCommand(cmd string) (string, error) {
 		return "", err
 	}
 
+	if lines == 0 {
+		return "", fmt.Errorf("passphrase_cmd returned no output")
+	}
 	if lines != 1 {
 		return "", fmt.Errorf("passphrase_cmd returned too many lines")
 	}
