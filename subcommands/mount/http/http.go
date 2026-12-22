@@ -172,6 +172,7 @@ func ExecuteHTTP(ctx *appcontext.AppContext, repo *repository.Repository, mountp
 	if chrootfs != nil {
 		handler = http.FileServer(http.FS(chrootfs))
 	}
+	handler = sameOriginOnly(handler)
 
 	srv := &http.Server{
 		Addr:    addr,
@@ -207,6 +208,15 @@ func ExecuteHTTP(ctx *appcontext.AppContext, repo *repository.Repository, mountp
 		}
 		return 0, nil
 	}
+}
+
+// For no-auth serves, we need this to drop replies from another origin
+// (script/image etc).
+func sameOriginOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func NewDynamicSnapshotHandler(list ListFn, open OpenFn) http.Handler {
