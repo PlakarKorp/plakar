@@ -11,7 +11,7 @@
 .Op Fl allow-restore Fl restore-root Ar directory
 .Op Fl allow-sync
 .Op Fl max-output Ar size
-.Op Fl listen Ar address Op Fl token Ar token
+.Op Fl listen Ar address
 .Op Fl cert Ar file Fl key Ar file
 .Sh DESCRIPTION
 The
@@ -156,14 +156,6 @@ given as a host and port such as
 .Cm localhost:9877 ,
 not as a URL.
 When unset, the server speaks stdio.
-.It Fl token Ar token
-Require
-.Cm Authorization: Bearer Ar token
-from HTTP clients.
-Mandatory with
-.Fl listen
-unless the address is a loopback one, because the tools reach the repository
-and a wider bind offers them to anything that can route to the address.
 .It Fl cert Ar file , Fl key Ar file
 Serve HTTPS with this certificate chain and private key.
 Both are required together, and only with
@@ -193,6 +185,18 @@ Push snapshots to a peer repository from the configuration.
 Requires
 .Fl allow-sync .
 .El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev PLAKAR_MCP_TOKEN
+Authorization Bearer token that HTTP clients must provide in order to
+interact with
+.Nm plakar mcp .
+Mandatory with
+.Fl listen
+unless the address is a loopback one, because the tools reach the repository
+and a wider bind offers them to anything that can route to the address.
+The token is read from the environment.
+.El
 .Sh EXAMPLES
 Serve the default Kloset store, as an MCP client would:
 .Bd -literal -offset indent
@@ -220,9 +224,10 @@ than spawning the server:
 $ plakar mcp -listen localhost:9877
 .Ed
 .Pp
-Serve over HTTPS to other hosts, requiring a bearer token:
+Serve over HTTPS to other hosts, requiring the bearer token set in
+.Ev PLAKAR_MCP_TOKEN :
 .Bd -literal -offset indent
-$ plakar mcp -listen 0.0.0.0:9877 -token s3cret \
+$ plakar mcp -listen 0.0.0.0:9877 \
     -cert /etc/ssl/plakar.pem -key /etc/ssl/plakar.key
 .Ed
 .Sh DIAGNOSTICS
