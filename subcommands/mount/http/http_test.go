@@ -1,15 +1,20 @@
 package http
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
+	"testing/synctest"
 	"time"
 
 	_ "github.com/PlakarKorp/integrations/fs/exporter"
@@ -241,4 +246,265 @@ func TestExecuteHTTPRejectsShortSnapshotID(t *testing.T) {
 		resp.Body.Close()
 		return resp.StatusCode == http.StatusInternalServerError
 	}, 3*time.Second, 25*time.Millisecond)
+}
+
+// gatedFS counts its open files, and blocks their reads until gate is closed.
+type gatedFS struct {
+	fs.FS
+	open atomic.Int32
+	gate chan struct{}
+}
+
+type gatedFile struct {
+	fs.File
+	io.Seeker
+	fs *gatedFS
+}
+
+func (g *gatedFS) Open(name string) (fs.File, error) {
+	f, err := g.FS.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	g.open.Add(1)
+	return &gatedFile{File: f, Seeker: f.(io.Seeker), fs: g}, nil
+}
+
+func (f *gatedFile) Read(p []byte) (int, error) {
+	<-f.fs.gate
+	return f.File.Read(p)
+}
+
+func (f *gatedFile) Close() error {
+	f.fs.open.Add(-1)
+	return f.File.Close()
+}
+
+func TestExecuteHTTPBoundsOpenFiles(t *testing.T) {
+	repo, ctx := ptesting.GenerateRepository(t, nil, nil, nil)
+
+	content := []byte("chroot-content")
+	chroot := &gatedFS{
+		FS:   fstest.MapFS{"file.txt": {Data: content}},
+		gate: make(chan struct{}),
+	}
+
+	addr := freePort(t)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ExecuteHTTP(ctx, repo, "http://"+addr, nil, chroot, "")
+	}()
+	t.Cleanup(func() { ctx.GetInner().Cancel(nil); <-done })
+
+	require.Eventually(t, func() bool {
+		conn, err := net.Dial("tcp", addr)
+		if err != nil {
+			return false
+		}
+		conn.Close()
+		return true
+	}, 3*time.Second, 25*time.Millisecond)
+
+	const clients = 3 * maxClientCount
+	client := &http.Client{Timeout: 30 * time.Second}
+	errs := make(chan error, clients)
+	var served, rejected atomic.Int32
+	for range clients {
+		go func() {
+			resp, err := client.Get("http://" + addr + "/file.txt")
+			if err != nil {
+				errs <- err
+				return
+			}
+			defer resp.Body.Close()
+			body, err := io.ReadAll(resp.Body)
+			switch {
+			case err != nil:
+			case resp.StatusCode == http.StatusServiceUnavailable:
+				rejected.Add(1)
+			case bytes.Equal(body, content):
+				served.Add(1)
+			default:
+				err = fmt.Errorf("status %d, body %q", resp.StatusCode, body)
+			}
+			errs <- err
+		}()
+	}
+
+	// Record the peak and assert later: the gate has to open for cleanup.
+	var peak int32
+	for range 40 {
+		peak = max(peak, chroot.open.Load())
+		time.Sleep(25 * time.Millisecond)
+	}
+	close(chroot.gate)
+	require.EqualValues(t, maxClientCount, peak)
+
+	for range clients {
+		require.NoError(t, <-errs)
+	}
+	require.EqualValues(t, maxClientCount, served.Load())
+	require.EqualValues(t, clients-maxClientCount, rejected.Load())
+}
+
+func TestLimitTransfersIndexBypassesLimit(t *testing.T) {
+	var indexed atomic.Int32
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	h := limitTransfersHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			indexed.Add(1)
+			fmt.Fprint(w, "INDEX")
+			return
+		}
+		entered <- struct{}{}
+		<-release
+	}), false, 1)
+	get := func(path string) *httptest.ResponseRecorder {
+		w := &deadlineRecorder{httptest.NewRecorder()}
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		return w.ResponseRecorder
+	}
+
+	w := get("/")
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, "INDEX", w.Body.String())
+	require.EqualValues(t, 1, indexed.Load())
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		get("/file.txt")
+	}()
+	<-entered
+	defer func() { close(release); <-done }()
+
+	w = get("/file.txt")
+	require.Equal(t, http.StatusServiceUnavailable, w.Code)
+	require.NotEmpty(t, w.Header().Get("Retry-After"))
+
+	w = get("/")
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, "INDEX", w.Body.String())
+	require.EqualValues(t, 2, indexed.Load())
+}
+
+func TestLimitTransfersChrootRootIsLimited(t *testing.T) {
+	// With a chroot, / can be an index.html from the snapshot.
+	entered := make(chan struct{}, 2)
+	release := make(chan struct{})
+	h := limitTransfersHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		entered <- struct{}{}
+		<-release
+	}), true, 1)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	}()
+	<-entered
+	// Bounds the test if the second request is let through.
+	timer := time.AfterFunc(5*time.Second, func() { close(release) })
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if timer.Stop() {
+		close(release)
+	}
+	<-done
+	require.Equal(t, http.StatusServiceUnavailable, w.Code)
+}
+
+// deadlineRecorder accepts the write deadlines httptest's recorder refuses.
+type deadlineRecorder struct{ *httptest.ResponseRecorder }
+
+func (deadlineRecorder) SetWriteDeadline(time.Time) error { return nil }
+
+// pipeListener serves in-memory connections. They have no kernel buffers and
+// work with synctest's fake clock, so timeouts are exact and cost no time.
+type pipeListener struct {
+	conns  chan net.Conn
+	closed chan struct{}
+}
+
+func (l *pipeListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.conns:
+		return c, nil
+	case <-l.closed:
+		return nil, net.ErrClosed
+	}
+}
+
+func (l *pipeListener) Close() error   { close(l.closed); return nil }
+func (l *pipeListener) Addr() net.Addr { return &net.TCPAddr{} }
+
+// get sends a GET and leaves the response unread.
+func (l *pipeListener) get(t *testing.T) net.Conn {
+	t.Helper()
+	client, server := net.Pipe()
+	l.conns <- server
+	t.Cleanup(func() { client.Close() })
+	// Fail instead of blocking for ever.
+	require.NoError(t, client.SetDeadline(time.Now().Add(time.Hour)))
+	_, err := io.WriteString(client, "GET /file.txt HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	require.NoError(t, err)
+	return client
+}
+
+// serveSingleSlot serves size bytes as /file.txt, to one client at a time.
+func serveSingleSlot(t *testing.T, size int) *pipeListener {
+	t.Helper()
+	l := &pipeListener{conns: make(chan net.Conn), closed: make(chan struct{})}
+	files := http.FileServerFS(fstest.MapFS{"file.txt": {Data: make([]byte, size)}})
+	srv := &http.Server{Handler: limitTransfersHandler(files, true, 1)}
+	go srv.Serve(l)
+	t.Cleanup(func() { srv.Close() })
+	return l
+}
+
+func TestLimitTransfersDropsStalledClient(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const size = 1 << 20
+		l := serveSingleSlot(t, size)
+
+		// Takes the only slot and never reads.
+		l.get(t)
+
+		time.Sleep(time.Second)
+		resp, err := http.ReadResponse(bufio.NewReader(l.get(t)), nil)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusServiceUnavailable, resp.StatusCode, "the stalled client was given no time to read")
+
+		time.Sleep(10 * time.Minute)
+		resp, err = http.ReadResponse(bufio.NewReader(l.get(t)), nil)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, resp.StatusCode, "the stalled client kept its slot")
+		n, err := io.Copy(io.Discard, resp.Body)
+		require.NoError(t, err)
+		require.EqualValues(t, size, n)
+	})
+}
+
+func TestLimitTransfersServesSlowClient(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const size = 1 << 20
+		l := serveSingleSlot(t, size)
+
+		resp, err := http.ReadResponse(bufio.NewReader(l.get(t)), nil)
+		require.NoError(t, err)
+
+		// Far longer than the timeout overall, but never idle for that long.
+		start := time.Now()
+		var read int64
+		for read < size {
+			time.Sleep(5 * time.Second)
+			n, err := io.CopyN(io.Discard, resp.Body, 32<<10)
+			read += n
+			require.NoError(t, err, "cut off after %d bytes and %s", read, time.Since(start))
+		}
+		require.Greater(t, time.Since(start), 2*time.Minute)
+	})
 }

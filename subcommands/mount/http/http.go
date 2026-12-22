@@ -49,6 +49,7 @@ const rebuildInterval = 10 * time.Second
 
 // Each open file holds read-ahead buffers, bound memory by limiting clients count
 const maxClientCount = 16
+const clientWriteTimeout = 60 * time.Second
 
 // Holds the candidate list of snapshots, and refreshes from store with
 // debouncing.
@@ -223,12 +224,37 @@ func sameOriginOnly(next http.Handler) http.Handler {
 	})
 }
 
+type stallWriter struct {
+	http.ResponseWriter
+	rc      *http.ResponseController
+	timeout time.Duration
+}
+
+func (sw *stallWriter) Write(b []byte) (int, error) {
+	if err := sw.rc.SetWriteDeadline(time.Now().Add(sw.timeout)); err != nil {
+		return 0, err
+	}
+	return sw.ResponseWriter.Write(b)
+}
+
+func (sw *stallWriter) Unwrap() http.ResponseWriter {
+	return sw.ResponseWriter
+}
+
 func limitTransfersHandler(next http.Handler, chroot bool, limit int) http.Handler {
 	slots := make(chan struct{}, limit)
 	return http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+		serve := func() {
+			next.ServeHTTP(&stallWriter{
+				ResponseWriter: writer,
+				rc:             http.NewResponseController(writer),
+				timeout:        clientWriteTimeout,
+			}, req)
+		}
+
 		// keep listing query out of the limited client slots
 		if !chroot && cleanPath(req.URL.Path) == "/" {
-			next.ServeHTTP(writer, req)
+			serve()
 			return
 		}
 
@@ -240,7 +266,7 @@ func limitTransfersHandler(next http.Handler, chroot bool, limit int) http.Handl
 			http.Error(writer, "too many concurrent transfers", http.StatusServiceUnavailable)
 			return
 		}
-		next.ServeHTTP(writer, req)
+		serve()
 	})
 }
 
