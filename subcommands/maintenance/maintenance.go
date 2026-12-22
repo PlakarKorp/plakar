@@ -138,7 +138,10 @@ func (cmd *Maintenance) updateCache(ctx *appcontext.AppContext, cache *caching.M
 
 func (cmd *Maintenance) colourPass(ctx *appcontext.AppContext, cache *caching.MaintenanceCache) error {
 	var packfiles = make(map[objects.MAC]struct{})
-	for packfileMAC := range cmd.repository.ListPackfiles() {
+	for packfileMAC, err := range cmd.repository.ListPackfiles() {
+		if err != nil {
+			return fmt.Errorf("list packfiles: %w", err)
+		}
 		packfiles[packfileMAC] = struct{}{}
 	}
 
