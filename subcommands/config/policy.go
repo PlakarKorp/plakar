@@ -172,7 +172,9 @@ func dispatchPolicy(ctx *appcontext.AppContext, cmd, subcmd string, args []strin
 			return fmt.Errorf("%s %q does not exist", cmd, name)
 		}
 		for _, key := range args[1:] {
-			config.Unset(name, key)
+			if err := config.Unset(name, key); err != nil {
+				return fmt.Errorf("failed to unset key %q: %w", key, err)
+			}
 		}
 		return config.SaveToFile(configFile)
 
