@@ -385,7 +385,6 @@ func entryPoint() int {
 	ctx.Architecture = runtime.GOARCH
 	ctx.Username = userDefault.Username
 	ctx.Hostname = hostnameDefault
-	ctx.CommandLine = strings.Join(os.Args, " ")
 	ctx.MachineID = opt_machineIdDefault
 	ctx.KeyFromFile = secretFromKeyfile
 	ctx.ProcessID = os.Getpid()
