@@ -19,9 +19,9 @@ import (
 )
 
 // fakeCached serves ctx.CacheDir/cached.sock in place of the cached daemon:
-// it completes the version handshake, reads one request, and either closes
-// the connection (success) or answers with replyErr. Like the real daemon,
-// a successful request rebuilds the repository state (when repo is not nil).
+// it completes the version handshake, reads one request, and answers with
+// success or with replyErr. Like the real daemon, a successful request
+// rebuilds the repository state (when repo is not nil).
 // It returns a counter of requests served.
 func fakeCached(t *testing.T, ctx *appcontext.AppContext, repo *repository.Repository, replyErr string) *int {
 	t.Helper()
@@ -67,8 +67,10 @@ func fakeCached(t *testing.T, ctx *appcontext.AppContext, repo *repository.Repos
 				if repo != nil {
 					if err := repo.RebuildState(); err != nil {
 						enc.Encode(&cached.ResponsePkt{Err: err.Error(), ExitCode: 1})
+						return
 					}
 				}
+				enc.Encode(&cached.ResponsePkt{})
 			}()
 		}
 	}()

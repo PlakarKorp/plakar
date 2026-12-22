@@ -1,6 +1,7 @@
 package cached
 
 import (
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -65,6 +66,10 @@ type serverBehavior struct {
 	// closeAfterRequest hangs up after reading the request without sending a
 	// response (client should observe EOF).
 	closeAfterRequest bool
+
+	// truncateResponse hangs up in the middle of the first field name of
+	// the response (client should observe an unexpected EOF).
+	truncateResponse bool
 
 	// onRequest, if set, receives every decoded request packet.
 	onRequest func(*RequestPkt)
@@ -161,6 +166,14 @@ func serveConn(conn net.Conn, b serverBehavior) {
 	resp := b.response
 	if resp == nil {
 		resp = &ResponsePkt{}
+	}
+	if b.truncateResponse {
+		data, err := msgpack.Marshal(resp)
+		if err != nil {
+			return
+		}
+		_, _ = conn.Write(data[:3])
+		return
 	}
 	_ = enc.Encode(resp)
 }
@@ -279,17 +292,37 @@ func TestRebuildStateNonZeroExitNoError(t *testing.T) {
 func TestRebuildStateServerClosesAfterRequest(t *testing.T) {
 	ctx := newTestContext(t)
 
-	// Server reads the request then hangs up without replying. The decode loop
-	// hits io.EOF and returns success (code 0, nil err) per the current
-	// implementation.
+	// Server reads the request then hangs up without replying, as a cached
+	// that crashes or is killed during the rebuild does.
 	startFakeServer(t, ctx, serverBehavior{closeAfterRequest: true})
 
 	code, err := RebuildStateFromStore(ctx, uuid.New(), nil, false)
-	if err != nil {
-		t.Fatalf("unexpected error = %v", err)
+	if err == nil {
+		t.Fatal("expected an error when cached hangs up without a response")
 	}
-	if code != 0 {
-		t.Errorf("exit code = %d, want 0", code)
+	if code == 0 {
+		t.Error("exit code = 0, want non-zero")
+	}
+	if !errors.Is(err, io.EOF) {
+		t.Errorf("error = %v, want it to wrap io.EOF", err)
+	}
+}
+
+func TestRebuildStateServerTruncatesResponse(t *testing.T) {
+	ctx := newTestContext(t)
+
+	// Server hangs up in the middle of the response packet.
+	startFakeServer(t, ctx, serverBehavior{truncateResponse: true})
+
+	code, err := RebuildStateFromStore(ctx, uuid.New(), nil, false)
+	if err == nil {
+		t.Fatal("expected an error when cached hangs up in the middle of a response")
+	}
+	if code == 0 {
+		t.Error("exit code = 0, want non-zero")
+	}
+	if !errors.Is(err, io.ErrUnexpectedEOF) || !strings.Contains(err.Error(), "without a response") {
+		t.Errorf("error = %v, want a missing response error wrapping io.ErrUnexpectedEOF", err)
 	}
 }
 
