@@ -164,7 +164,7 @@ func (ui *uiserver) repositorySnapshots(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if !ui.norefresh {
-		if _, err := cached.RebuildStateFromStore(ui.ctx, ui.repository.Configuration().RepositoryID, ui.ctx.StoreConfig, false); err != nil {
+		if _, err := cached.RebuildStateFromStore(ui.ctx, ui.repository.CacheID(), ui.ctx.StoreConfig, false); err != nil {
 			return err
 		}
 	}
@@ -239,7 +239,7 @@ func matchesFilters(h *header.Header, since, before time.Time, tags []string, pa
 
 func (ui *uiserver) repositoryFacets(w http.ResponseWriter, r *http.Request) error {
 	if !ui.norefresh {
-		if _, err := cached.RebuildStateFromStore(ui.ctx, ui.repository.Configuration().RepositoryID, ui.ctx.StoreConfig, false); err != nil {
+		if _, err := cached.RebuildStateFromStore(ui.ctx, ui.repository.CacheID(), ui.ctx.StoreConfig, false); err != nil {
 			return err
 		}
 	}
@@ -279,7 +279,7 @@ func (ui *uiserver) repositoryFacets(w http.ResponseWriter, r *http.Request) err
 
 func (ui *uiserver) repositoryImporterTypes(w http.ResponseWriter, r *http.Request) error {
 	if !ui.norefresh {
-		if _, err := cached.RebuildStateFromStore(ui.ctx, ui.repository.Configuration().RepositoryID, ui.ctx.StoreConfig, false); err != nil {
+		if _, err := cached.RebuildStateFromStore(ui.ctx, ui.repository.CacheID(), ui.ctx.StoreConfig, false); err != nil {
 			return err
 		}
 	}
@@ -361,7 +361,7 @@ func (ui *uiserver) repositoryLocatePathname(w http.ResponseWriter, r *http.Requ
 	}
 
 	if !ui.norefresh {
-		if _, err := cached.RebuildStateFromStore(ui.ctx, ui.repository.Configuration().RepositoryID, ui.ctx.StoreConfig, false); err != nil {
+		if _, err := cached.RebuildStateFromStore(ui.ctx, ui.repository.CacheID(), ui.ctx.StoreConfig, false); err != nil {
 			return err
 		}
 	}

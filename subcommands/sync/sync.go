@@ -155,7 +155,7 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 		return 1, fmt.Errorf("could not open peer repository %s: %w", cmd.PeerRepositoryLocation, err)
 	}
 
-	if _, err = cached.RebuildStateFromStore(peerCtx, peerRepository.Configuration().RepositoryID, storeConfig, false); err != nil {
+	if _, err = cached.RebuildStateFromStore(peerCtx, peerRepository.CacheID(), storeConfig, false); err != nil {
 		return 1, fmt.Errorf("failed to rebuild peer repository's state %s: %w", cmd.PeerRepositoryLocation, err)
 	}
 
@@ -384,7 +384,7 @@ var stateRefresher = func(ctx *appcontext.AppContext, repo *repository.Repositor
 	return func(mac objects.MAC, finalRefresh bool) error {
 		// If we are in the final refresh, turn this request into a fire and
 		// forget one, to improve the UX.
-		_, err := cached.RebuildStateFromStateFile(ctx, mac, repo.Configuration().RepositoryID, ctx.StoreConfig, false)
+		_, err := cached.RebuildStateFromStateFile(ctx, mac, repo.CacheID(), ctx.StoreConfig, false)
 		return err
 	}
 }
