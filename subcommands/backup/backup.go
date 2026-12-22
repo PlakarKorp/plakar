@@ -66,6 +66,7 @@ type Backup struct {
 	Category            string
 	Environment         string
 	Perimeter           string
+	Onto                string
 
 	optIgnoreFiles ignoreFlags
 	optIgnore      ignoreFlags
@@ -118,6 +119,7 @@ func (cmd *Backup) CobraCommand() *cobra.Command {
 		Use: "backup [OPTIONS] path",
 	}
 	c.Flags().Var(subcommands.GoValue(&cmd.optTags), "tag", "comma-separated list of tags to apply to the snapshot")
+	c.Flags().StringVar(&cmd.Onto, "onto", "", "pitr")
 	c.Flags().StringVar(&cmd.Name, "name", "default", "backup name")
 	c.Flags().StringVar(&cmd.Category, "category", "", "backup category")
 	c.Flags().StringVar(&cmd.Environment, "environment", "", "backup environment")
@@ -384,6 +386,22 @@ func (cmd *Backup) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Re
 				}
 			}
 		}
+
+		if cmd.Onto != "" {
+			prevSnapID, err := locate.LocateSnapshotByPrefix(repo, cmd.Onto)
+			if err != nil {
+				return 0, err, objects.NilMac, nil
+			}
+
+			prevSnap, err := snapshot.Load(repo, prevSnapID)
+			if err != nil {
+				return 0, err, objects.NilMac, nil
+			}
+
+
+			source.PreviousSnap = prevSnap
+		}
+
 		snap.WithVFSCache(parentVFS)
 
 		if cmd.wantsFilesystemSummary(ctx, source.Flags()) {
