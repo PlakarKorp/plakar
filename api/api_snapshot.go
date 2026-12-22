@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"mime"
 	"net/http"
 	"path"
 	"strconv"
@@ -21,9 +22,9 @@ import (
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/kloset/snapshot/header"
 	"github.com/PlakarKorp/kloset/snapshot/vfs"
-	"github.com/alecthomas/chroma/formatters"
-	"github.com/alecthomas/chroma/lexers"
-	"github.com/alecthomas/chroma/styles"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"go.omarpolo.com/ttlmap"
@@ -201,7 +202,9 @@ func renderCode(w http.ResponseWriter, entryPath string, entry *vfs.Entry, file 
 
 	lexer := lexers.Match(entryPath)
 	if lexer == nil {
-		lexer = lexers.Get(entry.ResolvedObject.ContentType)
+		if mt, _, err := mime.ParseMediaType(entry.ResolvedObject.ContentType); err == nil {
+			lexer = lexers.MatchMimeType(mt)
+		}
 	}
 	if lexer == nil {
 		lexer = lexers.Fallback // Fallback if no lexer is found
@@ -219,7 +222,7 @@ func renderCode(w http.ResponseWriter, entryPath string, entry *vfs.Entry, file 
 		return err
 	}
 
-	iterator, err := lexer.Tokenise(nil, string(content))
+	iterator, err := lexer.Tokenise(string(content))
 	if err != nil {
 		return err
 	}
