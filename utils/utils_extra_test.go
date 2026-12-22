@@ -37,6 +37,12 @@ func TestValidateEmail(t *testing.T) {
 		_, err := ValidateEmail("Alice <alice@example.com>")
 		require.Error(t, err)
 	})
+
+	t.Run("display-name error is readable", func(t *testing.T) {
+		_, err := ValidateEmail("Alice <alice@example.com>")
+		require.Error(t, err)
+		require.NotContains(t, err.Error(), "%!")
+	})
 }
 
 func TestGetDataDir_FromEnv(t *testing.T) {
