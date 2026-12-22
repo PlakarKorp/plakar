@@ -73,6 +73,29 @@ func TestCreateBackup(t *testing.T) {
 	require.Equal(t, dir, out.Source)
 }
 
+// Entries that cannot be read do not fail a backup: the snapshot is
+// committed, so the tool reports it along with the warning.
+func TestCreateBackupWithUnreadableEntryReportsSnapshot(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permission errors cannot be provoked as root")
+	}
+	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
+	defer ctx.Close()
+
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "hello.txt"), []byte("hello backup"), 0644))
+	locked := filepath.Join(dir, "locked")
+	require.NoError(t, os.Mkdir(locked, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(locked, "secret.txt"), []byte("secret"), 0644))
+	require.NoError(t, os.Chmod(locked, 0))
+	t.Cleanup(func() { os.Chmod(locked, 0755) })
+
+	out, err := createBackup(ctx, repo, createBackupInput{Source: dir})
+	require.NoError(t, err)
+	require.Len(t, out.Snapshot, 8, "the committed snapshot is reported")
+	require.Contains(t, out.Warning, "errors during backup")
+}
+
 func TestCreateBackupDryRunWritesNothing(t *testing.T) {
 	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
 	defer ctx.Close()

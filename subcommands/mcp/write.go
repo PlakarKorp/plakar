@@ -42,6 +42,7 @@ type createBackupOutput struct {
 	Snapshot string `json:"snapshot,omitempty" jsonschema:"short ID of the snapshot that was created, empty on a dry run"`
 	Source   string `json:"source" jsonschema:"source that was backed up"`
 	DryRun   bool   `json:"dry_run" jsonschema:"whether this was a dry run, in which case nothing was written"`
+	Warning  string `json:"warning,omitempty" jsonschema:"problems that did not stop the backup, such as files that could not be read"`
 }
 
 // removeSnapshotsInput mirrors "plakar rm", restricted to explicit IDs: a
@@ -94,18 +95,23 @@ func createBackup(ctx *appcontext.AppContext, repo *repository.Repository, in cr
 	}
 	cmd.RepositorySecret = ctx.GetSecret()
 
-	status, err, snapshotID, hookErr := cmd.DoBackup(ctx, repo)
+	// On success, the last value is a warning, such as files that could not
+	// be read: the snapshot is committed and its ID is still reported.
+	status, err, snapshotID, warning := cmd.DoBackup(ctx, repo)
 	if err != nil {
 		return createBackupOutput{}, err
 	}
-	if hookErr != nil {
-		return createBackupOutput{}, hookErr
-	}
 	if status != 0 {
+		if warning != nil {
+			return createBackupOutput{}, warning
+		}
 		return createBackupOutput{}, fmt.Errorf("backup failed")
 	}
 
 	out := createBackupOutput{Source: in.Source, DryRun: in.DryRun}
+	if warning != nil {
+		out.Warning = warning.Error()
+	}
 	if !in.DryRun {
 		// The snapshot MAC is the header identifier, so its first four bytes
 		// are the short ID the other tools speak.
