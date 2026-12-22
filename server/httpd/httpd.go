@@ -28,6 +28,12 @@ type server struct {
 	noDelete bool
 }
 
+// Do not remove: It's needed by the http.ResponseController to reach the real
+// writer. Needed by the SetWriteDeadline in getResponse.
+func (r *statusRecorder) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
+}
+
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
@@ -89,20 +95,26 @@ func (s *server) getResource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if rd, err := s.store.Get(r.Context(), typ, flag, mac, rg); err != nil {
+	rd, err := s.store.Get(r.Context(), typ, flag, mac, rg)
+	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
-	} else {
-		defer rd.Close()
+	}
+	defer rd.Close()
 
-		data, err := io.ReadAll(rd)
-		if err != nil {
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if n, err := io.Copy(w, rd); err != nil {
+		if n == 0 {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 
-		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Write(data)
+		// Prevent go from ending the stream with the "good end", and just cut
+		// the response so that the other side can notice. (There is no
+		// Content-Length to detect).
+		if err := http.NewResponseController(w).SetWriteDeadline(time.Unix(1, 0)); err != nil {
+			log.Printf("%q: failed to abort the reply: %v", r.URL.Path, err)
+		}
 	}
 }
 
