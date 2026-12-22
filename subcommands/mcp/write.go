@@ -120,8 +120,22 @@ func removeSnapshots(ctx *appcontext.AppContext, repo *repository.Repository, in
 		return removeSnapshotsOutput{}, fmt.Errorf("snapshots is required")
 	}
 
+	// Resolve each ID as "plakar rm" does: an empty or ambiguous prefix is
+	// refused instead of selecting every snapshot it matches.
+	ids := make([]string, 0, len(in.Snapshots))
+	for _, prefix := range in.Snapshots {
+		if prefix == "" {
+			return removeSnapshotsOutput{}, fmt.Errorf("empty snapshot ID")
+		}
+		id, err := locate.LocateSnapshotByPrefix(repo, prefix)
+		if err != nil {
+			return removeSnapshotsOutput{}, err
+		}
+		ids = append(ids, hex.EncodeToString(id[:]))
+	}
+
 	options := locate.NewDefaultLocateOptions()
-	options.Filters.IDs = in.Snapshots
+	options.Filters.IDs = ids
 
 	matches, err := locate.LocateSnapshotIDs(repo, options)
 	if err != nil {
