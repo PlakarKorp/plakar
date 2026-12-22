@@ -195,8 +195,9 @@ func renderAuto(w http.ResponseWriter, r *http.Request, entryPath string, entry 
 }
 
 func renderCode(w http.ResponseWriter, entryPath string, entry *vfs.Entry, file io.ReadCloser) error {
-	// For files >4MB skip syntax highlighting to avoid reading the entire file into memory.
-	if entry.Size() > 4<<20 {
+	// Highlighting costs up to quadratic time in the input for some lexers:
+	// above 64 KiB, serve the file as plain styled text.
+	if entry.Size() > 64<<10 {
 		return renderTextStyled(w, file)
 	}
 
