@@ -188,7 +188,10 @@ func (cmd *DiagVFS) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 			return 1, err
 		}
 		offset := 0
-		for child := range iter {
+		for child, err := range iter {
+			if err != nil {
+				return 1, err
+			}
 			fmt.Fprintf(ctx.Stdout, "Child[%d].FileInfo.Name(): %s\n", offset, utils.SanitizeText(child.Stat().Name()))
 			fmt.Fprintf(ctx.Stdout, "Child[%d].FileInfo.Size(): %d\n", offset, child.Stat().Size())
 			fmt.Fprintf(ctx.Stdout, "Child[%d].FileInfo.Mode(): %s\n", offset, child.Stat().Mode())
