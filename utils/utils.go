@@ -407,7 +407,7 @@ func ValidateEmail(email string) (string, error) {
 		return "", fmt.Errorf("invalid email address: %w", err)
 	}
 	if mail.Address != email {
-		return "", fmt.Errorf("invalid email address: %w", err)
+		return "", fmt.Errorf("invalid email address: %q", email)
 	}
 	return mail.Address, nil
 }
