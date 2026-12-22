@@ -18,6 +18,7 @@ package utils
 
 import (
 	"bufio"
+	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -422,14 +423,23 @@ func CheckPlaintext(location string, encrypted bool) error {
 
 // IsLoopbackHost reports whether binding host only accepts connections from
 // this machine. An unspecified address (an empty host, 0.0.0.0, ::) accepts
-// from anywhere, and a name is not resolved here: neither counts as loopback.
-func IsLoopbackHost(host string) bool {
+// from anywhere, and name counts as loopback only if every address it resolves
+// to is loopback
+func IsLoopbackHost(ctx context.Context, host string) bool {
 	if host == "" {
 		return false
 	}
-	ip := net.ParseIP(host)
-	if ip == nil {
-		return strings.EqualFold(host, "localhost")
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
 	}
-	return ip.IsLoopback()
+	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil || len(addrs) == 0 {
+		return false
+	}
+	for _, addr := range addrs {
+		if !addr.IsLoopback() {
+			return false
+		}
+	}
+	return true
 }
