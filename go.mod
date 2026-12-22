@@ -11,7 +11,7 @@ require (
 	github.com/PlakarKorp/integrations/ptar v1.1.3
 	github.com/PlakarKorp/integrations/stdio v1.1.2
 	github.com/PlakarKorp/integrations/tar v1.1.3
-	github.com/PlakarKorp/kloset v1.2.0-beta.1.0.20261222154604-b666d4a84bf3
+	github.com/PlakarKorp/kloset v1.2.0
 	github.com/PlakarKorp/pkg v1.1.14
 	github.com/alecthomas/chroma/v3 v3.1.1
 	github.com/anacrolix/fuse v0.5.0
