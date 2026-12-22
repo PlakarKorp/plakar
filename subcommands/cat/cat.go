@@ -22,14 +22,15 @@ import (
 	"compress/gzip"
 	"fmt"
 	"io"
+	"mime"
 
 	"github.com/PlakarKorp/kloset/locate"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/subcommands"
-	"github.com/alecthomas/chroma/formatters"
-	"github.com/alecthomas/chroma/lexers"
-	"github.com/alecthomas/chroma/styles"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/spf13/cobra"
 )
 
@@ -133,7 +134,9 @@ func (cmd *Cat) Execute(ctx *appcontext.AppContext, repo *repository.Repository)
 		if cmd.Highlight {
 			lexer := lexers.Match(pathname)
 			if lexer == nil {
-				lexer = lexers.Get(entry.ResolvedObject.ContentType)
+				if mt, _, err := mime.ParseMediaType(entry.ResolvedObject.ContentType); err == nil {
+					lexer = lexers.MatchMimeType(mt)
+				}
 			}
 			if lexer == nil {
 				lexer = lexers.Fallback // Fallback if no lexer is found
@@ -149,7 +152,7 @@ func (cmd *Cat) Execute(ctx *appcontext.AppContext, repo *repository.Repository)
 					chunk := string(buffer[:n])
 
 					// Tokenize the chunk and apply syntax highlighting
-					iterator, errTokenize := lexer.Tokenise(nil, chunk)
+					iterator, errTokenize := lexer.Tokenise(chunk)
 					if errTokenize != nil {
 						ctx.GetLogger().Error("cat: %s: %s", pathname, errTokenize)
 						errors++
