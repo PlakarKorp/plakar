@@ -174,11 +174,11 @@ func TestRebuildStateFromStoreSuccess(t *testing.T) {
 		response:  &ResponsePkt{ExitCode: 0},
 	})
 
-	repoID := uuid.New()
+	cacheID := uuid.New()
 	storeConfig := map[string]string{"location": "fs:/tmp/repo"}
 	ctx.SetSecret([]byte("s3cr3t"))
 
-	code, err := RebuildStateFromStore(ctx, repoID, storeConfig, false)
+	code, err := RebuildStateFromStore(ctx, cacheID, storeConfig, false)
 	if err != nil {
 		t.Fatalf("RebuildStateFromStore() error = %v", err)
 	}
@@ -189,8 +189,8 @@ func TestRebuildStateFromStoreSuccess(t *testing.T) {
 	if got == nil {
 		t.Fatal("server never received a request")
 	}
-	if got.RepoID != repoID {
-		t.Errorf("RepoID = %v, want %v", got.RepoID, repoID)
+	if got.CacheID != cacheID {
+		t.Errorf("CacheID = %v, want %v", got.CacheID, cacheID)
 	}
 	if got.StoreConfig["location"] != "fs:/tmp/repo" {
 		t.Errorf("StoreConfig = %v, want location set", got.StoreConfig)
@@ -215,13 +215,13 @@ func TestRebuildStateFromStateFileSuccess(t *testing.T) {
 		onRequest: func(p *RequestPkt) { got = p },
 	})
 
-	repoID := uuid.New()
+	cacheID := uuid.New()
 	var stateID objects.MAC
 	for i := range stateID {
 		stateID[i] = byte(i)
 	}
 
-	code, err := RebuildStateFromStateFile(ctx, stateID, repoID, map[string]string{}, true)
+	code, err := RebuildStateFromStateFile(ctx, stateID, cacheID, map[string]string{}, true)
 	if err != nil {
 		t.Fatalf("RebuildStateFromStateFile() error = %v", err)
 	}
@@ -434,20 +434,20 @@ func TestRebuildStateRequestPropagatesPayload(t *testing.T) {
 		response:  &ResponsePkt{},
 	})
 
-	repoID := uuid.New()
+	cacheID := uuid.New()
 	stateID := objects.MAC{0xaa, 0xbb, 0xcc}
 	cfg := map[string]string{"a": "1", "b": "2"}
 	ctx.SetSecret([]byte("key"))
 
-	if _, err := RebuildStateFromStateFile(ctx, stateID, repoID, cfg, false); err != nil {
+	if _, err := RebuildStateFromStateFile(ctx, stateID, cacheID, cfg, false); err != nil {
 		t.Fatalf("RebuildStateFromStateFile() error = %v", err)
 	}
 
 	if got == nil {
 		t.Fatal("no request received")
 	}
-	if got.RepoID != repoID || got.StateID != stateID {
-		t.Errorf("ids mismatch: repo=%v state=%x", got.RepoID, got.StateID)
+	if got.CacheID != cacheID || got.StateID != stateID {
+		t.Errorf("ids mismatch: repo=%v state=%x", got.CacheID, got.StateID)
 	}
 	if got.StoreConfig["a"] != "1" || got.StoreConfig["b"] != "2" {
 		t.Errorf("StoreConfig = %v", got.StoreConfig)

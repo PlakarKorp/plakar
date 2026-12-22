@@ -85,7 +85,7 @@ func (s *snapList) Has(mac objects.MAC) (bool, error) {
 }
 
 func (s *snapList) rebuild() error {
-	_, err := cached.RebuildStateFromStore(s.ctx, s.repo.Configuration().RepositoryID, s.ctx.StoreConfig, false)
+	_, err := cached.RebuildStateFromStore(s.ctx, s.repo.CacheID(), s.ctx.StoreConfig, false)
 	if err != nil {
 		return err
 	}

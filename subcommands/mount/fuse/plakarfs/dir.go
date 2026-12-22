@@ -244,7 +244,7 @@ func (d *Dir) loadDirectory() error {
 
 func (d *Dir) getSnapshots() error {
 	now := time.Now()
-	_, err := cached.RebuildStateFromStore(d.pfs.ctx, d.pfs.repo.Configuration().RepositoryID, d.pfs.ctx.StoreConfig, false)
+	_, err := cached.RebuildStateFromStore(d.pfs.ctx, d.pfs.repo.CacheID(), d.pfs.ctx.StoreConfig, false)
 	if err != nil {
 		return err
 	}

@@ -80,7 +80,7 @@ func (cmd *Repair) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 		}()
 	}
 
-	oldCache, err := repo.AppContext().GetCache().Repository(repo.Configuration().RepositoryID)
+	oldCache, err := repo.AppContext().GetCache().Repository(repo.CacheID())
 	if err != nil {
 		return 1, err
 	}

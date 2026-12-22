@@ -277,19 +277,19 @@ func (cmd *Cached) handleCachedClient(ctx *appcontext.AppContext, conn net.Conn)
 		return
 	}
 
-	ctx.GetLogger().Info("cached rebuild request for %s", pkt.RepoID)
+	ctx.GetLogger().Info("cached rebuild request for %s", pkt.CacheID)
 
 	// Is there already a job goroutine running for this repo:
 	var jq chan jobReq
 	var ok bool
 	var err error
 	cmd.jobMtx.Lock()
-	if jq, ok = cmd.jobQueue[pkt.RepoID]; !ok {
+	if jq, ok = cmd.jobQueue[pkt.CacheID]; !ok {
 		jq = make(chan jobReq, 1024)
-		err = cmd.rebuildJob(ctx, jq, pkt.RepoID, pkt.Secret, pkt.StoreConfig)
+		err = cmd.rebuildJob(ctx, jq, pkt.CacheID, pkt.Secret, pkt.StoreConfig)
 
 		if err == nil {
-			cmd.jobQueue[pkt.RepoID] = jq
+			cmd.jobQueue[pkt.CacheID] = jq
 		}
 	}
 	cmd.jobMtx.Unlock()
@@ -326,7 +326,7 @@ func (cmd *Cached) handleCachedClient(ctx *appcontext.AppContext, conn net.Conn)
 	}
 }
 
-func (cmd *Cached) rebuildJob(ctx *appcontext.AppContext, jobChan chan jobReq, repoID uuid.UUID, secret []byte, storeConfig map[string]string) error {
+func (cmd *Cached) rebuildJob(ctx *appcontext.AppContext, jobChan chan jobReq, cacheID uuid.UUID, secret []byte, storeConfig map[string]string) error {
 	var serializedConfig []byte
 	store, serializedConfig, err := storage.Open(ctx.GetInner(), storeConfig)
 	if err != nil {
@@ -339,7 +339,7 @@ func (cmd *Cached) rebuildJob(ctx *appcontext.AppContext, jobChan chan jobReq, r
 	}
 
 	// lifted from repository. At some point this will get cleaned up
-	stateDBPath := filepath.Join(ctx.CacheDir, caching.CACHE_VERSION, "store", repoID.String(), "state.db")
+	stateDBPath := filepath.Join(ctx.CacheDir, caching.CACHE_VERSION, "store", cacheID.String(), "state.db")
 
 	p, err := openPinnedRepo(stateDBPath, func() (*repository.Repository, error) {
 		return repository.NewRepository(ctx.GetInner(), key, store, serializedConfig, &repository.RepositoryOpts{RWStateCache: true})
@@ -352,9 +352,9 @@ func (cmd *Cached) rebuildJob(ctx *appcontext.AppContext, jobChan chan jobReq, r
 		p.Close()
 		return fmt.Errorf("failed to open repository: %w", err)
 	} else {
-		if repoID != repo.Configuration().RepositoryID {
+		if cacheID != repo.CacheID() {
 			p.Close()
-			return fmt.Errorf("invalid uuid given %q repository id is %q", repoID.String(), repo.Configuration().RepositoryID.String())
+			return fmt.Errorf("invalid cache id given %q, expected %q", cacheID, repo.CacheID())
 		}
 	}
 
@@ -397,7 +397,7 @@ func (cmd *Cached) rebuildJob(ctx *appcontext.AppContext, jobChan chan jobReq, r
 
 		// Ok, no more job enqueued let's just remove ourself.
 		cmd.jobMtx.Lock()
-		delete(cmd.jobQueue, repoID)
+		delete(cmd.jobQueue, cacheID)
 		cmd.jobMtx.Unlock()
 	}()
 

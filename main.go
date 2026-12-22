@@ -521,7 +521,7 @@ func entryPoint() int {
 
 	// If we are working on a repo, rebuild the state.
 	if cmd.GetFlags()&subcommands.BeforeRepositoryOpen == 0 && cmd.GetFlags()&subcommands.BeforeRepositoryWithStorage == 0 {
-		status, err = cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, storeConfig, false)
+		status, err = cached.RebuildStateFromStore(ctx, repo.CacheID(), storeConfig, false)
 		if err != nil {
 			err = fmt.Errorf("failed to rebuild state: %w", err)
 		} else {
