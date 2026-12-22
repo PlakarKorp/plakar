@@ -118,7 +118,7 @@ func (cmd *Mcp) Parse(ctx *appcontext.AppContext, args []string) error {
 			return fmt.Errorf("cert and key require -listen")
 		}
 	} else {
-		if err := cmd.parseListenAddr(token); err != nil {
+		if err := cmd.parseListenAddr(ctx, token); err != nil {
 			return err
 		}
 	}
@@ -273,7 +273,7 @@ func (cmd *Mcp) serveHTTP(ctx *appcontext.AppContext, server *mcp.Server) (int, 
 // The flag takes a bind address, not a URL, but "-listen https://host/path" is
 // the natural thing to try: say so plainly instead of failing later in
 // net.Listen with a message about a missing port.
-func (cmd *Mcp) parseListenAddr(token string) error {
+func (cmd *Mcp) parseListenAddr(ctx *appcontext.AppContext, token string) error {
 	if strings.Contains(cmd.ListenAddr, "://") {
 		return fmt.Errorf("listen takes an address to bind, not a URL: try -listen %s",
 			defaultListenAddr)
@@ -290,7 +290,7 @@ func (cmd *Mcp) parseListenAddr(token string) error {
 	// could run plakar directly, so a token stays optional there. Any wider
 	// bind puts those tools on the network, and going unauthenticated has to be
 	// spelled out rather than fallen into by leaving the token env var off.
-	if token == "" && !utils.IsLoopbackHost(host) {
+	if token == "" && !utils.IsLoopbackHost(ctx, host) {
 		return fmt.Errorf("listen on %s exposes the repository beyond this host: "+
 			"set PLAKAR_MCP_TOKEN env var, or bind a loopback address such as %s",
 			cmd.ListenAddr, defaultListenAddr)
