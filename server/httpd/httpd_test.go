@@ -6,13 +6,16 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"iter"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/iotest"
 
 	"github.com/PlakarKorp/integration-sdk"
 	"github.com/PlakarKorp/integration-sdk/location"
@@ -419,7 +422,7 @@ func TestGetResourceHandler_StoreError(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
 }
 
-// errReadCloser fails on Read so io.ReadAll in getResource returns an error.
+// errReadCloser fails on its first Read, when getResource has not replied yet.
 type errReadCloser struct{}
 
 func (errReadCloser) Read([]byte) (int, error) { return 0, errors.New("read failed") }
@@ -435,6 +438,62 @@ func TestGetResourceHandler_ReadError(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
+}
+
+// countingZeros is an object without end that counts the bytes read from it.
+type countingZeros struct{ n atomic.Int64 }
+
+func (c *countingZeros) Read(p []byte) (int, error) {
+	clear(p)
+	c.n.Add(int64(len(p)))
+	return len(p), nil
+}
+
+// When the client leaves its reply unread, the server must not take more from
+// the store than fits in the socket buffers.
+func TestGetResourceHandler_Streams(t *testing.T) {
+	mac := makeMAC(0x42)
+	object := &countingZeros{}
+	store := &fakeStore{getReader: io.NopCloser(io.LimitReader(object, 256<<20))}
+	srv := httptest.NewServer(Logging(Mux(store, false)))
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/resources/packfiles/" + hex.EncodeToString(mac[:]))
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Less(t, object.n.Load(), int64(64<<20))
+}
+
+// A store that fails after the status has gone out cannot be reported with one:
+// the transfer has to break, so that the client never holds a truncated object
+// it believes to be complete.
+func TestGetResourceHandler_ReadErrorMidway(t *testing.T) {
+	for _, http2 := range []bool{false, true} {
+		for _, sent := range []int{100, 1 << 20} {
+			t.Run(fmt.Sprintf("http2=%v/sent=%d", http2, sent), func(t *testing.T) {
+				mac := makeMAC(0x42)
+				store := &fakeStore{getReader: io.NopCloser(io.MultiReader(
+					strings.NewReader(strings.Repeat("x", sent)),
+					iotest.ErrReader(errors.New("read failed"))))}
+				srv := httptest.NewUnstartedServer(Logging(Mux(store, false)))
+				srv.EnableHTTP2 = http2
+				srv.StartTLS()
+				defer srv.Close()
+
+				resp, err := srv.Client().Get(srv.URL + "/resources/packfiles/" + hex.EncodeToString(mac[:]))
+				if err != nil {
+					return // the reply broke before its headers arrived
+				}
+				defer resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					_, err = io.ReadAll(resp.Body)
+					require.Error(t, err)
+				}
+			})
+		}
+	}
 }
 
 func TestPutResource_Ok(t *testing.T) {
