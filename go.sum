@@ -33,8 +33,8 @@ github.com/PlakarKorp/integrations/stdio v1.1.2-0.20261117095308-96c982ea98c9 h1
 github.com/PlakarKorp/integrations/stdio v1.1.2-0.20261117095308-96c982ea98c9/go.mod h1:slR8BwjoybQEsKZ9GOqHDv0Ss5gl8QqmVI9I2i+9fE8=
 github.com/PlakarKorp/integrations/tar v1.1.3-0.20261117095952-4e5fc9f674fd h1:6LJus7MnuYJ+jy9c1lbOYHFoE4CDYcc51CWN3skptoY=
 github.com/PlakarKorp/integrations/tar v1.1.3-0.20261117095952-4e5fc9f674fd/go.mod h1:45i9WGeeoMopKZUwy0BENSG5yNaMRCvbGPbjmpw24MQ=
-github.com/PlakarKorp/kloset v1.2.0 h1:YQxNIexKQ/Xn8x5nx0exZywxYdjmPzsyhTqiqKUs/3I=
-github.com/PlakarKorp/kloset v1.2.0/go.mod h1:BK7h2dr/A10Ynn4jfdyiTKD8uxE97Dr4w4L4nAEKD0E=
+github.com/PlakarKorp/kloset v1.2.1-0.20261223084059-808d73aeaaf3 h1:aDE2yaux7XMM9z1Lory6njr8rTZeOvG2BhMVmq2WJPI=
+github.com/PlakarKorp/kloset v1.2.1-0.20261223084059-808d73aeaaf3/go.mod h1:BK7h2dr/A10Ynn4jfdyiTKD8uxE97Dr4w4L4nAEKD0E=
 github.com/PlakarKorp/pkg v1.1.14 h1:o6zkc2LDLhDrXueu/hwtT4FQn+Dc8GDzQ/bHlXj05UQ=
 github.com/PlakarKorp/pkg v1.1.14/go.mod h1:HVXhRTqrnKzINKvb7+1cve9XMaW3f1m+D5hkmWGhMco=
 github.com/RaduBerinde/axisds v0.1.0 h1:YItk/RmU5nvlsv/awo2Fjx97Mfpt4JfgtEVAGPrLdz8=
