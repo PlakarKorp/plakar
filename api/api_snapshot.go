@@ -503,10 +503,6 @@ func (ui *uiserver) snapshotVFSChildren(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	if limit == 0 {
-		limit = int64(summary.Directory.Children)
-	}
-
 	var i int64
 	for child, err := range iter {
 		if err != nil {
@@ -566,7 +562,7 @@ func (ui *uiserver) snapshotVFSChunks(w http.ResponseWriter, r *http.Request) er
 
 	entry, err := fs.GetEntry(entrypath)
 	if err != nil {
-		return nil
+		return err
 	}
 
 	var tot int
@@ -612,7 +608,8 @@ func (ui *uiserver) snapshotVFSSearch(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 
-	var offset, limit int
+	var offset int
+	limit := 50
 	var pattern string
 	if str := r.URL.Query().Get("offset"); str != "" {
 		o, err := strconv.ParseInt(str, 10, 32)
@@ -627,8 +624,8 @@ func (ui *uiserver) snapshotVFSSearch(w http.ResponseWriter, r *http.Request) er
 			return parameterError("limit", BadNumber, err)
 		}
 		limit = int(o)
-		if limit <= 0 {
-			limit = 50
+		if limit < 0 {
+			return parameterError("limit", BadNumber, ErrNumberOutOfRange)
 		}
 	}
 
