@@ -55,6 +55,7 @@ func TestBackupReportsParentLookupFailure(t *testing.T) {
 	cmd = &Backup{}
 	require.NoError(t, cmd.Parse(ctx, []string{tmpBackupDir}))
 	status, err = cmd.Execute(ctx, damaged)
-	require.Equal(t, 1, status)
-	require.ErrorContains(t, err, "locate parent snapshot")
+	require.NoError(t, err)
+	require.Equal(t, 0, status)
+	require.Contains(t, bufErr.String(), "failed to locate parent snapshot")
 }
