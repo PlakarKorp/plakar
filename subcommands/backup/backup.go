@@ -362,7 +362,7 @@ func (cmd *Backup) DoBackup(ctx *appcontext.AppContext, repo *repository.Reposit
 				},
 			})
 			if err != nil {
-				return 1, nil, objects.MAC{}, err
+				ctx.GetLogger().Warn("failed to locate parent snapshot: %s", err)
 			}
 
 			if len(parentID) != 0 {
