@@ -72,5 +72,5 @@ func TestGetSource(t *testing.T) {
 	cfg.Sources["test-source"] = SourceConfig{"url": "test://url"}
 	source, ok = cfg.GetSource("test-source")
 	require.True(t, ok)
-	require.Equal(t, "test://url", source["url"])
+	require.Equal(t, SourceConfig{"url": "test://url"}, source)
 }
