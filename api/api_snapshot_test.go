@@ -117,9 +117,15 @@ func TestSnapshot(t *testing.T) {
 		require.Equal(t, 4, page.Total)
 		require.Equal(t, map[string]int{"text/plain": 3}, page.ContentTypes)
 
-		// limit<=0 is normalized to 50 (covers that branch).
+		// limit=0 asks for no items, only the totals.
 		w = get(t, mux, "/api/snapshot/vfs/search/"+id+":/subdir?limit=0")
 		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &page))
+		require.Empty(t, page.Items)
+		require.Equal(t, 4, page.Total)
+
+		w = get(t, mux, "/api/snapshot/vfs/search/"+id+":/subdir?limit=-1")
+		require.Equal(t, http.StatusBadRequest, w.Code, "body=%s", w.Body.String())
 	})
 
 	t.Run("vfs search too many mimes", func(t *testing.T) {

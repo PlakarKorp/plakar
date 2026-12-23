@@ -620,8 +620,8 @@ func (ui *uiserver) snapshotVFSSearch(w http.ResponseWriter, r *http.Request) er
 			return parameterError("limit", BadNumber, err)
 		}
 		limit = int(o)
-		if limit <= 0 {
-			limit = 50
+		if limit < 0 {
+			return parameterError("limit", BadNumber, ErrNumberOutOfRange)
 		}
 	}
 
