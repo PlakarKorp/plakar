@@ -28,6 +28,25 @@ func TestPruneParseRejectsUnknownFlag(t *testing.T) {
 	require.Error(t, (&Prune{}).Parse(ctx, []string{"-no-such-flag"}))
 }
 
+// prune does not select by snapshot ID: ignoring one would apply the retention
+// rules to the whole repository instead.
+func TestPruneParseRejectsSnapshotIDs(t *testing.T) {
+	for name, args := range map[string][]string{
+		"ID alone":           {"abc123"},
+		"ID with a filter":   {"-tag", "nightly", "abc123"},
+		"ID with retention":  {"-apply", "-per-year=1", "abc123"},
+		"several IDs":        {"abc123", "def456"},
+		"empty ID":           {"-per-year=1", ""},
+		"flag after the ID":  {"abc123", "-apply"},
+		"ID after separator": {"-per-year=1", "--", "abc123"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, ctx := ptesting.GenerateRepository(t, nil, nil, nil)
+			require.ErrorContains(t, (&Prune{}).Parse(ctx, args), "too many arguments")
+		})
+	}
+}
+
 // The dry-run plan shows each snapshot's tags.
 func TestPrunePlanShowsTags(t *testing.T) {
 	bufOut := bytes.NewBuffer(nil)

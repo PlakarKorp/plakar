@@ -69,6 +69,9 @@ func (cmd *Prune) Parse(ctx *appcontext.AppContext, args []string) error {
 	if err != nil {
 		return err
 	}
+	if len(rest) > 0 {
+		return fmt.Errorf("too many arguments: prune takes no snapshot ID, use plakar rm to remove specific snapshots")
+	}
 
 	if cmd.policyName != "" {
 		configFile := filepath.Join(ctx.ConfigDir, "policies.yml")
@@ -83,7 +86,7 @@ func (cmd *Prune) Parse(ctx *appcontext.AppContext, args []string) error {
 	}
 	mergePolicyOptions(cmd.LocateOptions, cmd.policyOverride)
 
-	if len(rest) == 0 && cmd.LocateOptions.Empty() {
+	if cmd.LocateOptions.Empty() {
 		return fmt.Errorf("no filter specified, not going to prune everything")
 	}
 
