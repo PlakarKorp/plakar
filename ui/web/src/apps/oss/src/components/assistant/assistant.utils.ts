@@ -62,8 +62,10 @@ export function phaseOf(
   return toolCallsOf(answer).length > 0 ? "working" : "thinking";
 }
 
+export function isMotionReduced() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export function scrollBehavior(): ScrollBehavior {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ? "auto"
-    : "smooth";
+  return isMotionReduced() ? "auto" : "smooth";
 }
