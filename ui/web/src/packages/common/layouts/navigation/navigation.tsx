@@ -17,6 +17,7 @@ export type NavigationProps = Pick<
   | "isDemo"
   | "controls"
   | "scope"
+  | "search"
   | "footer"
   | "logo"
   | "isOffline"
@@ -95,6 +96,7 @@ export function Navigation({
 }
 export type {
   NavigationScopeProps,
+  NavigationSearchProps,
   SidebarSlotContext,
   SidebarSlots,
 } from "./content";
