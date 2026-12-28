@@ -11,6 +11,9 @@ import (
 
 type MockImporter struct {
 	location string
+	typ      string
+	origin   string
+	root     string
 	files    map[string]MockFile
 
 	gen func(chan<- *connectors.Record)
@@ -23,6 +26,9 @@ func init() {
 func NewMockImporter(appCtx context.Context, opts *connectors.Options, name string, config map[string]string) (importer.Importer, error) {
 	return &MockImporter{
 		location: config["location"],
+		typ:      "mock",
+		origin:   "mock",
+		root:     "/",
 	}, nil
 
 }
@@ -54,9 +60,15 @@ func (p *MockImporter) SetGenerator(gen func(chan<- *connectors.Record)) {
 	p.gen = gen
 }
 
-func (p *MockImporter) Origin() string        { return "mock" }
-func (p *MockImporter) Type() string          { return "mock" }
-func (p *MockImporter) Root() string          { return "/" }
+// SetSource sets the type, origin and root the importer reports: "mock",
+// "mock" and "/" unless set.
+func (p *MockImporter) SetSource(typ, origin, root string) {
+	p.typ, p.origin, p.root = typ, origin, root
+}
+
+func (p *MockImporter) Origin() string        { return p.origin }
+func (p *MockImporter) Type() string          { return p.typ }
+func (p *MockImporter) Root() string          { return p.root }
 func (p *MockImporter) Flags() location.Flags { return 0 }
 
 func (p *MockImporter) Import(ctx context.Context, records chan<- *connectors.Record, results <-chan *connectors.Result) (map[string]string, error) {
