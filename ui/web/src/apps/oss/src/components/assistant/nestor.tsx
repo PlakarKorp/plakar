@@ -180,6 +180,8 @@ export function Nestor({
     }
   }, [clip, isClipShown]);
 
+  const inset = clip === "hide" ? "up" : stance;
+
   return (
     <div
       data-assistant
@@ -201,10 +203,10 @@ export function Nestor({
         style={{
           width: NESTOR_SIZE,
           height: NESTOR_SIZE * 1.06,
-          // A clip rises faster than the transition, and stays up until he is
-          // hidden.
-          transition: clip === "rise" || clip === "greet" ? "none" : undefined,
-          clipPath: INSETS[clip === "hide" ? "up" : stance],
+          // He rises faster than the transition: the area opens at once, and
+          // closes only once he is hidden.
+          transition: inset === "up" ? "none" : undefined,
+          clipPath: INSETS[inset],
         }}
       >
         <span ref={hop} className="absolute inset-0 origin-bottom">
