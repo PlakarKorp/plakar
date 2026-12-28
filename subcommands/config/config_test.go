@@ -333,6 +333,17 @@ func TestDispatchShow(t *testing.T) {
 		require.Contains(t, bufOut.String(), "topsecret")
 	})
 
+	t.Run("masking-keeps-config", func(t *testing.T) {
+		ctx, bufOut, _ := newCtx(t, withStore("r", loc, "passphrase=topsecret"))
+
+		require.NoError(t, dispatchSubcommand(ctx, "store", "show", []string{"r"}))
+		require.NotContains(t, bufOut.String(), "topsecret")
+
+		bufOut.Reset()
+		require.NoError(t, dispatchSubcommand(ctx, "store", "show", []string{"-secrets", "r"}))
+		require.Contains(t, bufOut.String(), "topsecret")
+	})
+
 	t.Run("json", func(t *testing.T) {
 		ctx, bufOut, _ := newCtx(t, withStore("r", loc))
 

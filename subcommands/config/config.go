@@ -428,6 +428,7 @@ func dispatchSubcommand(ctx *appcontext.AppContext, cmd string, subcmd string, a
 				"auth_token",
 			}
 
+			entry := maps.Clone(cfgMap[name])
 			if !opt_show_secrets {
 				keys := make([]string, 0, len(cfgMap[name]))
 				for k := range cfgMap[name] {
@@ -436,7 +437,7 @@ func dispatchSubcommand(ctx *appcontext.AppContext, cmd string, subcmd string, a
 				for _, k := range keys {
 					for _, s := range sensitive {
 						if strings.EqualFold(k, s) || strings.HasSuffix(k, "_"+s) {
-							cfgMap[name][k] = "********"
+							entry[k] = "********"
 						}
 					}
 				}
@@ -444,11 +445,11 @@ func dispatchSubcommand(ctx *appcontext.AppContext, cmd string, subcmd string, a
 
 			var err error
 			if opt_json {
-				err = json.NewEncoder(ctx.Stdout).Encode(map[string]map[string]string{name: cfgMap[name]})
+				err = json.NewEncoder(ctx.Stdout).Encode(map[string]map[string]string{name: entry})
 			} else if opt_ini {
-				err = MarshalINISections(name, cfgMap[name], ctx.Stdout)
+				err = MarshalINISections(name, entry, ctx.Stdout)
 			} else {
-				err = utils.YAMLEncode(ctx.Stdout, map[string]map[string]string{name: cfgMap[name]})
+				err = utils.YAMLEncode(ctx.Stdout, map[string]map[string]string{name: entry})
 			}
 			if err != nil {
 				return fmt.Errorf("failed to encode store %q: %w", name, err)
