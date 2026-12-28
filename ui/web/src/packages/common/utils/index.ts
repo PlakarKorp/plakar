@@ -6,4 +6,5 @@ export * from "./pagination";
 export * from "./size";
 export * from "./slug";
 export * from "./diff";
+export * from "./search";
 export * from "./sse";
