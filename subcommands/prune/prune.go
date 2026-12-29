@@ -290,8 +290,10 @@ func (cmd *Prune) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Rep
 			defer wg.Done()
 			if err := repo.DeleteSnapshot(snapshotID); err != nil {
 				ctx.GetLogger().Error("%s", err)
+				mx.Lock()
 				rp.Errors++
 				errors++
+				mx.Unlock()
 				return
 			}
 			ctx.GetLogger().Info("prune: removal of %x completed successfully", snapshotID[:4])
