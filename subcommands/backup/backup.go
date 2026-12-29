@@ -363,7 +363,7 @@ func (cmd *Backup) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Re
 				},
 			})
 			if err != nil {
-				return 1, nil, err
+				ctx.GetLogger().Warn("failed to locate parent snapshot: %s", err)
 			}
 
 			if len(parentID) != 0 {
