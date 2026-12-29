@@ -15,6 +15,7 @@ import { RatioBar } from "./ratio-bar";
 import { SegmentBar } from "./segment-bar";
 import { ShareBar } from "./share-bar";
 import { SparkBars } from "./spark-bars";
+import { StackedChart } from "./stacked-chart";
 import { UsageBar } from "./usage-bar";
 
 const meta = {
@@ -388,4 +389,57 @@ export const Legend: StoryObj<typeof ChartLegend> = {
       { label: "stored", markClassName: "bg-accent h-1 w-3 rounded-full" },
     ],
   },
+};
+
+const stackedLabels = ["Dec 8", "Dec 15", "Dec 22", "Dec 29"];
+
+export const StackedArea: StoryObj<typeof StackedChart> = {
+  render: () => (
+    <div className="h-60">
+      <StackedChart
+        variant="area"
+        ariaLabel="Protected data per week"
+        labels={stackedLabels}
+        formatValue={(value) => prettyBytes(value)}
+        series={[
+          {
+            name: "nas:/photos",
+            color: "var(--background-color-chart-1)",
+            values: [180e9, 184e9, 189e9, 201e9],
+          },
+          {
+            name: "db:/var/lib/postgresql",
+            color: "var(--background-color-chart-2)",
+            values: [74e9, 76e9, 75e9, 79e9],
+          },
+        ]}
+      />
+    </div>
+  ),
+};
+
+export const StackedBars: StoryObj<typeof StackedChart> = {
+  render: () => (
+    <div className="h-40">
+      <StackedChart
+        variant="bar"
+        ariaLabel="Restore points per week"
+        labels={stackedLabels}
+        formatValue={String}
+        allowDecimals={false}
+        series={[
+          {
+            name: "Clean",
+            color: "var(--background-color-accent)",
+            values: [7, 6, null, 5],
+          },
+          {
+            name: "With errors",
+            color: "var(--background-color-warning)",
+            values: [0, 1, null, 2],
+          },
+        ]}
+      />
+    </div>
+  ),
 };

@@ -26,10 +26,12 @@ export function ChartLegend({ items, className }: ChartLegendProps) {
           key={item.label}
           as="div"
           size="xs"
-          className="flex items-center gap-1.5 whitespace-nowrap"
+          className="flex max-w-full items-center gap-1.5"
         >
-          <div className={item.markClassName} />
-          <span className="text-tertiary">{item.label}</span>
+          <div className={clsx("shrink-0", item.markClassName)} />
+          <span className="text-tertiary min-w-0 break-words">
+            {item.label}
+          </span>
         </Typography>
       ))}
     </div>

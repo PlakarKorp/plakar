@@ -18,6 +18,7 @@ export * from "./charts/ratio-bar";
 export * from "./charts/segment-bar";
 export * from "./charts/share-bar";
 export * from "./charts/spark-bars";
+export * from "./charts/stacked-chart";
 export * from "./charts/usage-bar";
 export * from "./checkbox/checkbox";
 export * from "./code-editor/code-editor";
