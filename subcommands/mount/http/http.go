@@ -47,6 +47,10 @@ type OpenFn func(ctx context.Context, snapshot string) (fs.FS, error)
 
 const rebuildInterval = 10 * time.Second
 
+// Each open file holds read-ahead buffers, bound memory by limiting clients count
+const maxClientCount = 16
+const clientWriteTimeout = 60 * time.Second
+
 // Holds the candidate list of snapshots, and refreshes from store with
 // debouncing.
 type snapList struct {
@@ -173,6 +177,7 @@ func ExecuteHTTP(ctx *appcontext.AppContext, repo *repository.Repository, mountp
 		handler = http.FileServer(http.FS(chrootfs))
 	}
 	handler = sameOriginOnly(handler)
+	handler = limitTransfersHandler(handler, chrootfs != nil, maxClientCount)
 
 	srv := &http.Server{
 		Addr:    addr,
@@ -219,12 +224,63 @@ func sameOriginOnly(next http.Handler) http.Handler {
 	})
 }
 
+type stallWriter struct {
+	http.ResponseWriter
+	rc      *http.ResponseController
+	timeout time.Duration
+}
+
+func (sw *stallWriter) Write(b []byte) (int, error) {
+	if err := sw.rc.SetWriteDeadline(time.Now().Add(sw.timeout)); err != nil {
+		return 0, err
+	}
+	return sw.ResponseWriter.Write(b)
+}
+
+func (sw *stallWriter) Unwrap() http.ResponseWriter {
+	return sw.ResponseWriter
+}
+
+func limitTransfersHandler(next http.Handler, chroot bool, limit int) http.Handler {
+	slots := make(chan struct{}, limit)
+	return http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+		serve := func() {
+			next.ServeHTTP(&stallWriter{
+				ResponseWriter: writer,
+				rc:             http.NewResponseController(writer),
+				timeout:        clientWriteTimeout,
+			}, req)
+		}
+
+		// keep listing query out of the limited client slots
+		if !chroot && cleanPath(req.URL.Path) == "/" {
+			serve()
+			return
+		}
+
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		default:
+			writer.Header().Set("Retry-After", "10")
+			http.Error(writer, "too many concurrent transfers", http.StatusServiceUnavailable)
+			return
+		}
+		serve()
+	})
+}
+
+func cleanPath(urlPath string) string {
+	p := path.Clean(urlPath)
+	if p == "." {
+		p = "/"
+	}
+	return p
+}
+
 func NewDynamicSnapshotHandler(list ListFn, open OpenFn) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := path.Clean(r.URL.Path)
-		if p == "." {
-			p = "/"
-		}
+		p := cleanPath(r.URL.Path)
 
 		if p == "/" {
 			list(r.Context(), w, r)
