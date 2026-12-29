@@ -109,6 +109,11 @@ func TestDispatchPolicy(t *testing.T) {
 		require.Error(t, dispatchPolicy(ctx, "policy", "unset", []string{"daily"}))
 	})
 
+	t.Run("unset/unknown-key", func(t *testing.T) {
+		ctx, _, _ := newCtx(t, withPolicy("daily", "days=7"))
+		require.Error(t, dispatchPolicy(ctx, "policy", "unset", []string{"daily", "dayz"}))
+	})
+
 	t.Run("unset/unknown-name", func(t *testing.T) {
 		ctx, _, _ := newCtx(t)
 		require.Error(t, dispatchPolicy(ctx, "policy", "unset", []string{"ghost", "tags"}))
