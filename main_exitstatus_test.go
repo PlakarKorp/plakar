@@ -32,8 +32,8 @@ import (
 
 // startFakeCached listens on cachedir/cached.sock and answers the version
 // handshake with version. With the running version it then reads the
-// request and hangs up, which the client takes as a successful rebuild; any
-// other version stands for a cached daemon from another plakar release.
+// request and answers with a successful rebuild; any other version stands
+// for a cached daemon from another plakar release.
 func startFakeCached(t *testing.T, cacheDir, version string) {
 	t.Helper()
 
@@ -66,12 +66,16 @@ func serveFakeCached(conn net.Conn, version string) {
 	if err := dec.Decode(&theirs); err != nil {
 		return
 	}
-	if err := msgpack.NewEncoder(conn).Encode([]byte(version)); err != nil {
+	enc := msgpack.NewEncoder(conn)
+	if err := enc.Encode([]byte(version)); err != nil {
 		return
 	}
 	if version == utils.GetVersion() {
 		var req cached.RequestPkt
-		_ = dec.Decode(&req)
+		if err := dec.Decode(&req); err != nil {
+			return
+		}
+		_ = enc.Encode(&cached.ResponsePkt{})
 	}
 }
 
