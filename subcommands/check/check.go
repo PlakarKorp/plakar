@@ -103,6 +103,9 @@ func (cmd *Check) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Rep
 				fmt.Fprintln(ctx.Stderr, err)
 				return 1, nil, err
 			}
+			if len(snapshotIDs) == 0 {
+				return 1, fmt.Errorf("no snapshot matches %q", snapshotPath)
+			}
 
 			for _, snapshotID := range snapshotIDs {
 				snapshots = append(snapshots, fmt.Sprintf("%x:%s", snapshotID, path))
