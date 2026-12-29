@@ -215,7 +215,7 @@ const ContextSchema = z.object({
   value: z.string(),
 });
 
-const ImporterSchema = z.object({
+export const ImporterSchema = z.object({
   type: z.string(),
   origin: z.string(),
   directory: z.string(),

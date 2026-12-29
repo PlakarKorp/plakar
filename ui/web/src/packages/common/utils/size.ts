@@ -1,3 +1,5 @@
+import prettyBytes from "pretty-bytes";
+
 export const SizeUnits = ["MB", "GB", "TB"] as const;
 
 export type SizeUnit = (typeof SizeUnits)[number];
@@ -27,4 +29,10 @@ export function getSizeFromBytes(bytes: number) {
       .find((candidate) => bytes >= BYTES_PER_UNIT[candidate]) ?? SizeUnits[0];
 
   return { amount: getAmountFromBytes(bytes, unit), unit };
+}
+
+/** Formats how much a size moved, always with its sign. */
+export function formatSizeChange(bytes: number) {
+  // Zero comes back padded with a space where its sign would be.
+  return prettyBytes(bytes, { signed: true }).trim();
 }

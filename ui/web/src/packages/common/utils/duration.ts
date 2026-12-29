@@ -25,3 +25,21 @@ export function formatDurationBetween(from: Date, to: Date) {
   if (parts.length === 0) parts.push("0m");
   return parts.join(" ");
 }
+
+const DURATION_UNITS = [
+  { unit: "h", label: "hours", nanoseconds: 3600e9 },
+  { unit: "min", label: "minutes", nanoseconds: 60e9 },
+  { unit: "s", label: "seconds", nanoseconds: 1e9 },
+  { unit: "ms", label: "milliseconds", nanoseconds: 1e6 },
+] as const;
+
+/**
+ * Picks the unit to draw durations in on one axis: the largest that keeps the
+ * longest of them, in nanoseconds, at two or more.
+ */
+export function getDurationUnit(longest: number) {
+  return (
+    DURATION_UNITS.find(({ nanoseconds }) => longest >= 2 * nanoseconds) ??
+    DURATION_UNITS[DURATION_UNITS.length - 1]
+  );
+}
