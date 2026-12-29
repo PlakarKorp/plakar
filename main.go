@@ -540,8 +540,7 @@ func entryPoint() int {
 		status = exitcodes.Failure
 	}
 
-	// Should failed runs be reported?
-	if report != nil && err == nil {
+	if report != nil {
 		if err := storeReport(ctx, report); err != nil {
 			logger.Warn("could not store report: %s", err)
 		}
