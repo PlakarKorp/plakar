@@ -104,7 +104,7 @@ func (cmd *Check) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Rep
 				return 1, nil, err
 			}
 			if len(snapshotIDs) == 0 {
-				return 1, fmt.Errorf("no snapshot matches %q", snapshotPath)
+				return 1, nil, fmt.Errorf("no snapshot matches %q", snapshotPath)
 			}
 
 			for _, snapshotID := range snapshotIDs {
