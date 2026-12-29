@@ -24,11 +24,6 @@
     transform: translateY(-3px) rotate(-1.2deg);
   }
 }
-@keyframes assistant-hop {
-  40% {
-    transform: translateY(-9px) rotate(-1.5deg);
-  }
-}
 @keyframes assistant-arrive {
   from {
     opacity: 0;
@@ -41,10 +36,6 @@
 }
 .assistant-bob {
   animation: assistant-bob 900ms ease-in-out infinite;
-}
-.assistant-hop {
-  transform-origin: 50% 100%;
-  animation: assistant-hop 300ms ease-out;
 }
 /* After the window has started to leave. */
 .assistant-arrive {
