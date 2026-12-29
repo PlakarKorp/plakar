@@ -64,6 +64,12 @@ func (s *Store) SendReportEntries(ctx context.Context, appCtx *appcontext.AppCon
 	}
 
 	batchSize := BATCH_SIZE
+	url := os.Getenv("PLAKAR_API_URL")
+	if url == "" {
+		url = PLAKAR_API_URL
+	}
+	url += "/api/v1/journal/store"
+
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -97,11 +103,6 @@ func (s *Store) SendReportEntries(ctx context.Context, appCtx *appcontext.AppCon
 			return fmt.Errorf("failed to encode report: %w", err)
 		}
 
-		url := os.Getenv("PLAKAR_API_URL")
-		if url == "" {
-			url = PLAKAR_API_URL
-		}
-		url += "/api/v1/journal/store"
 		req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(payload))
 		if err != nil {
 			return fmt.Errorf("failed to create http req: %w", err)
