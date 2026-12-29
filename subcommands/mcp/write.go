@@ -94,24 +94,31 @@ func createBackup(ctx *appcontext.AppContext, repo *repository.Repository, in cr
 	}
 	cmd.RepositorySecret = ctx.GetSecret()
 
-	status, err, snapshotID, hookErr := cmd.DoBackup(ctx, repo)
+	status, report, err := cmd.ExecuteReport(ctx, repo)
 	if err != nil {
 		return createBackupOutput{}, err
-	}
-	if hookErr != nil {
-		return createBackupOutput{}, hookErr
 	}
 	if status != 0 {
 		return createBackupOutput{}, fmt.Errorf("backup failed")
 	}
 
 	out := createBackupOutput{Source: in.Source, DryRun: in.DryRun}
-	if !in.DryRun {
-		// The snapshot MAC is the header identifier, so its first four bytes
-		// are the short ID the other tools speak.
-		out.Snapshot = hex.EncodeToString(snapshotID[:4])
+	if in.DryRun {
+		return out, nil
 	}
 
+	if report == nil || report.Backup == nil || len(report.Backup.SnapshotID) < 4 {
+		return createBackupOutput{}, fmt.Errorf("backup completed without reporting a snapshot")
+	}
+	// Entries that could not be read do not fail the backup, but the caller
+	// must not take the snapshot for a complete copy of the source.
+	if report.Backup.Errors > 0 {
+		return createBackupOutput{}, fmt.Errorf("%d errors during backup", report.Backup.Errors)
+	}
+
+	// The snapshot MAC is the header identifier, so its first four bytes
+	// are the short ID the other tools speak.
+	out.Snapshot = hex.EncodeToString(report.Backup.SnapshotID[:4])
 	return out, nil
 }
 
@@ -120,8 +127,22 @@ func removeSnapshots(ctx *appcontext.AppContext, repo *repository.Repository, in
 		return removeSnapshotsOutput{}, fmt.Errorf("snapshots is required")
 	}
 
+	// Resolve each ID as "plakar rm" does: an empty or ambiguous prefix is
+	// refused instead of selecting every snapshot it matches.
+	ids := make([]string, 0, len(in.Snapshots))
+	for _, prefix := range in.Snapshots {
+		if prefix == "" {
+			return removeSnapshotsOutput{}, fmt.Errorf("empty snapshot ID")
+		}
+		id, err := locate.LocateSnapshotByPrefix(repo, prefix)
+		if err != nil {
+			return removeSnapshotsOutput{}, err
+		}
+		ids = append(ids, hex.EncodeToString(id[:]))
+	}
+
 	options := locate.NewDefaultLocateOptions()
-	options.Filters.IDs = in.Snapshots
+	options.Filters.IDs = ids
 
 	matches, err := locate.LocateSnapshotIDs(repo, options)
 	if err != nil {

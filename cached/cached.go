@@ -21,7 +21,7 @@ import (
 
 type RequestPkt struct {
 	Secret      []byte
-	RepoID      uuid.UUID
+	CacheID     uuid.UUID
 	StoreConfig map[string]string
 
 	// Push the request but don't wait for the actual execution.
@@ -189,15 +189,15 @@ func (c *Client) Close() error {
 	return c.conn.Close()
 }
 
-func RebuildStateFromStateFile(ctx *appcontext.AppContext, stateID objects.MAC, repoID uuid.UUID, storeConfig map[string]string, fireAndForget bool) (int, error) {
+func RebuildStateFromStateFile(ctx *appcontext.AppContext, stateID objects.MAC, cacheID uuid.UUID, storeConfig map[string]string, fireAndForget bool) (int, error) {
 	t0 := time.Now()
 	defer func() {
-		ctx.GetLogger().Trace("cached", "rebuild from local statefile (file=%x, store=%s): %s", stateID, repoID, time.Since(t0))
+		ctx.GetLogger().Trace("cached", "rebuild from local statefile (file=%x, store=%s): %s", stateID, cacheID, time.Since(t0))
 	}()
 
 	req := &RequestPkt{
 		Secret:        ctx.GetSecret(),
-		RepoID:        repoID,
+		CacheID:       cacheID,
 		StoreConfig:   storeConfig,
 		StateID:       stateID,
 		FireAndForget: fireAndForget,
@@ -206,14 +206,14 @@ func RebuildStateFromStateFile(ctx *appcontext.AppContext, stateID objects.MAC, 
 	return rebuildStateRequest(ctx, req)
 }
 
-func RebuildStateFromStore(ctx *appcontext.AppContext, repoID uuid.UUID, storeConfig map[string]string, fireAndForget bool) (int, error) {
+func RebuildStateFromStore(ctx *appcontext.AppContext, cacheID uuid.UUID, storeConfig map[string]string, fireAndForget bool) (int, error) {
 	t0 := time.Now()
 	defer func() {
-		ctx.GetLogger().Trace("cached", "rebuild from store (store=%s): %s", repoID, time.Since(t0))
+		ctx.GetLogger().Trace("cached", "rebuild from store (store=%s): %s", cacheID, time.Since(t0))
 	}()
 	req := &RequestPkt{
 		Secret:        ctx.GetSecret(),
-		RepoID:        repoID,
+		CacheID:       cacheID,
 		StoreConfig:   storeConfig,
 		FireAndForget: fireAndForget,
 	}

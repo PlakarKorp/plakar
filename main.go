@@ -28,8 +28,8 @@ import (
 	"github.com/PlakarKorp/plakar/cached"
 	"github.com/PlakarKorp/plakar/cookies"
 	"github.com/PlakarKorp/plakar/exitcodes"
+	"github.com/PlakarKorp/plakar/reporting"
 	"github.com/PlakarKorp/plakar/subcommands"
-	"github.com/PlakarKorp/plakar/task"
 	"github.com/PlakarKorp/plakar/ui"
 	jsonui "github.com/PlakarKorp/plakar/ui/json"
 	"github.com/PlakarKorp/plakar/ui/stdio"
@@ -385,7 +385,6 @@ func entryPoint() int {
 	ctx.Architecture = runtime.GOARCH
 	ctx.Username = userDefault.Username
 	ctx.Hostname = hostnameDefault
-	ctx.CommandLine = strings.Join(os.Args, " ")
 	ctx.MachineID = opt_machineIdDefault
 	ctx.KeyFromFile = secretFromKeyfile
 	ctx.ProcessID = os.Getpid()
@@ -519,20 +518,33 @@ func entryPoint() int {
 	}()
 
 	var status int
+	var report *reporting.Report
 
 	// If we are working on a repo, rebuild the state.
 	if cmd.GetFlags()&subcommands.BeforeRepositoryOpen == 0 && cmd.GetFlags()&subcommands.BeforeRepositoryWithStorage == 0 {
-		status, err = cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, storeConfig, false)
+		status, err = cached.RebuildStateFromStore(ctx, repo.CacheID(), storeConfig, false)
 		if err != nil {
 			err = fmt.Errorf("failed to rebuild state: %w", err)
 		} else {
-			status, err = task.RunCommand(ctx, cmd, repo, "@agentless")
+			status, report, err = runCommand(ctx, cmd, repo)
+
 		}
 	} else {
-		status, err = task.RunCommand(ctx, cmd, repo, "@agentless")
+		status, report, err = runCommand(ctx, cmd, repo)
 	}
 
 	t1 := time.Since(t0)
+
+	// An error is a failure even when the command forgot to say so;
+	if err != nil && status == 0 {
+		status = exitcodes.Failure
+	}
+
+	if report != nil {
+		if err := storeReport(ctx, report); err != nil {
+			logger.Warn("could not store report: %s", err)
+		}
+	}
 
 	if err != nil {
 		if errors.Is(err, context.Canceled) && ctx.Err() != nil {
@@ -577,6 +589,25 @@ func entryPoint() int {
 	}
 
 	return status
+}
+
+func runCommand(ctx *appcontext.AppContext, cmd subcommands.Subcommand, repo *repository.Repository) (int, *reporting.Report, error) {
+	if r, ok := cmd.(subcommands.Reporter); ok {
+		return r.ExecuteReport(ctx, repo)
+	}
+
+	status, err := cmd.Execute(ctx, repo)
+	return status, nil, err
+}
+
+func storeReport(ctx *appcontext.AppContext, report *reporting.Report) error {
+	store, err := reporting.OpenReportDB(ctx.CacheDir)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+
+	return store.StoreReport(report)
 }
 
 func checkUpdate(ctx *appcontext.AppContext) {

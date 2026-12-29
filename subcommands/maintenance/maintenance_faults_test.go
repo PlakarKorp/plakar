@@ -74,7 +74,7 @@ func TestFaultColourPassGetPackfilesError(t *testing.T) {
 	require.NoError(t, cmd.Parse(ctx, nil))
 	cmd.repository = repo
 
-	cache, err := repo.AppContext().GetCache().Maintenance(repo.Configuration().RepositoryID)
+	cache, err := repo.AppContext().GetCache().Maintenance(repo.CacheID())
 	require.NoError(t, err)
 
 	err = cmd.colourPass(ctx, cache)
@@ -95,7 +95,7 @@ func TestFaultColourPassGetPackfileError(t *testing.T) {
 	require.NoError(t, cmd.Parse(ctx, nil))
 	cmd.repository = repo
 
-	cache, err := repo.AppContext().GetCache().Maintenance(repo.Configuration().RepositoryID)
+	cache, err := repo.AppContext().GetCache().Maintenance(repo.CacheID())
 	require.NoError(t, err)
 
 	err = cmd.colourPass(ctx, cache)

@@ -123,7 +123,7 @@ func TestCov2BackupDryRunWithExcludes(t *testing.T) {
 
 	cmd := &Backup{}
 	require.NoError(t, cmd.Parse(ctx, []string{"-dry-run", "-ignore", "*.txt", tmpBackupDir}))
-	status, err, _, _ := cmd.DoBackup(ctx, repo)
+	status, _, err := cmd.ExecuteReport(ctx, repo)
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
 }

@@ -43,6 +43,12 @@ func TestGetDestination(t *testing.T) {
 	// returned map is a copy, not the underlying storage
 	got["location"] = "/mutated"
 	require.Equal(t, "/tmp/out", c.Destinations["dst"]["location"])
+
+	// no location: none is added
+	c.Destinations["noloc"] = DestinationConfig{"extra": "yes"}
+	got, ok = c.GetDestination("noloc")
+	require.True(t, ok)
+	require.Equal(t, DestinationConfig{"extra": "yes"}, got)
 }
 
 func TestResolveRootOverride(t *testing.T) {

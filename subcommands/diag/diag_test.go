@@ -77,7 +77,6 @@ func TestExecuteCmdDiagSnapshot(t *testing.T) {
 	// - GOMAXPROCS:
 	// - ProcessID: 0
 	// - Client:
-	// - CommandLine:
 	// Summary:
 	// - Directories: 0
 	// - Files: 4
@@ -112,6 +111,41 @@ func TestExecuteCmdDiagSnapshot(t *testing.T) {
 	//require.Contains(t, output, "Files: 4")
 	require.Contains(t, output, fmt.Sprintf("Directory: %s", snap.Header.GetSource(0).Importer.Directory))
 	require.Contains(t, output, fmt.Sprintf("SnapshotID: %s", hex.EncodeToString(indexId[:])))
+}
+
+// Snapshots no longer record the command line, but older ones have it.
+func TestExecuteCmdDiagSnapshotCommandLine(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		commandLine string
+	}{
+		{"new snapshot", ""},
+		{"older snapshot", "plakar backup /etc"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bufOut := bytes.NewBuffer(nil)
+			repo, ctx := ptesting.GenerateRepository(t, bufOut, bytes.NewBuffer(nil), nil)
+			repo.AppContext().CommandLine = tc.commandLine
+			snap := ptesting.GenerateSnapshot(t, repo, []ptesting.MockFile{
+				ptesting.NewMockFile("dummy.txt", 0644, "hello dummy"),
+			})
+			defer snap.Close()
+
+			indexId := snap.Header.GetIndexID()
+			subcommand, _, args := subcommands.Lookup([]string{"diag", "snapshot", hex.EncodeToString(indexId[:])})
+			require.NoError(t, subcommand.Parse(ctx, args))
+
+			status, err := subcommand.Execute(ctx, repo)
+			require.NoError(t, err)
+			require.Equal(t, 0, status)
+
+			if tc.commandLine == "" {
+				require.NotContains(t, bufOut.String(), "CommandLine")
+			} else {
+				require.Contains(t, bufOut.String(), " - CommandLine: "+tc.commandLine+"\n")
+			}
+		})
+	}
 }
 
 func TestExecuteCmdDiagState(t *testing.T) {

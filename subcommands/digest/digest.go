@@ -25,7 +25,6 @@ import (
 	"github.com/PlakarKorp/kloset/hashing"
 	"github.com/PlakarKorp/kloset/locate"
 	"github.com/PlakarKorp/kloset/repository"
-	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/kloset/snapshot/vfs"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/subcommands"
@@ -92,7 +91,7 @@ func (cmd *Digest) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 			continue
 		}
 
-		if err = cmd.displayDigests(ctx, fs, repo, snap, pathname); err != nil {
+		if err = cmd.displayDigests(ctx, fs, pathname); err != nil {
 			ctx.GetLogger().Error("digest: %s: %s", pathname, err)
 			errors++
 		}
@@ -105,36 +104,27 @@ func (cmd *Digest) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 	return 0, nil
 }
 
-func (cmd *Digest) displayDigests(ctx *appcontext.AppContext, fs *vfs.Filesystem, repo *repository.Repository, snap *snapshot.Snapshot, pathname string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	fsinfo, err := fs.GetEntry(pathname)
-	if err != nil {
-		return err
-	}
-
-	if fsinfo.Stat().Mode().IsDir() {
-		iter, err := fsinfo.Getdents(fs)
+func (cmd *Digest) displayDigests(ctx *appcontext.AppContext, fs *vfs.Filesystem, pathname string) error {
+	root := ""
+	return fs.WalkDir(pathname, func(p string, e *vfs.Entry, err error) error {
 		if err != nil {
 			return err
 		}
-		for child, err := range iter {
-			if err != nil {
-				return err
-			}
-			if err := cmd.displayDigests(ctx, fs, repo, snap, path.Join(pathname, child.Stat().Name())); err != nil {
-				return err
-			}
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		return nil
-	}
-	if !fsinfo.Stat().Mode().IsRegular() {
-		return nil
-	}
+		if root == "" {
+			root = p
+		}
+		if !e.Stat().Mode().IsRegular() {
+			return nil
+		}
+		return cmd.digest(ctx, fs, e, path.Join(pathname, strings.TrimPrefix(p, root)))
+	})
+}
 
-	rd, err := snap.NewReader(pathname)
+func (cmd *Digest) digest(ctx *appcontext.AppContext, fs *vfs.Filesystem, e *vfs.Entry, name string) error {
+	rd, err := e.Open(fs)
 	if err != nil {
 		return err
 	}
@@ -146,6 +136,6 @@ func (cmd *Digest) displayDigests(ctx *appcontext.AppContext, fs *vfs.Filesystem
 		return err
 	}
 	digest := hasher.Sum(nil)
-	fmt.Fprintf(ctx.Stdout, "%s (%s) = %x\n", algorithm, utils.SanitizeText(pathname), digest)
+	fmt.Fprintf(ctx.Stdout, "%s (%s) = %x\n", algorithm, utils.SanitizeText(name), digest)
 	return nil
 }

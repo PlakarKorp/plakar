@@ -87,7 +87,7 @@ func (cmd *Server) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 	// The token never comes from a flag: command lines show up in ps.
 	token := os.Getenv("PLAKAR_SERVER_TOKEN")
 	host, _, _ := net.SplitHostPort(cmd.ListenAddr)
-	if token == "" && !utils.IsLoopbackHost(host) {
+	if token == "" && !utils.IsLoopbackHost(ctx, host) {
 		ctx.GetLogger().Warn("listening on %s without PLAKAR_SERVER_TOKEN: anyone who can reach it can read and write the store", cmd.ListenAddr)
 	}
 

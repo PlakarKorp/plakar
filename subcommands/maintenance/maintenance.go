@@ -138,7 +138,10 @@ func (cmd *Maintenance) updateCache(ctx *appcontext.AppContext, cache *caching.M
 
 func (cmd *Maintenance) colourPass(ctx *appcontext.AppContext, cache *caching.MaintenanceCache) error {
 	var packfiles = make(map[objects.MAC]struct{})
-	for packfileMAC := range cmd.repository.ListPackfiles() {
+	for packfileMAC, err := range cmd.repository.ListPackfiles() {
+		if err != nil {
+			return fmt.Errorf("list packfiles: %w", err)
+		}
 		packfiles[packfileMAC] = struct{}{}
 	}
 
@@ -362,12 +365,12 @@ func (cmd *Maintenance) Execute(ctx *appcontext.AppContext, repo *repository.Rep
 		}()
 	}
 
-	if _, err := cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, ctx.StoreConfig, false); err != nil {
+	if _, err := cached.RebuildStateFromStore(ctx, repo.CacheID(), ctx.StoreConfig, false); err != nil {
 		fmt.Fprintf(ctx.Stderr, "maintenance: Failed to rebuild state from store %s\n", err)
 		return 1, err
 	}
 
-	cache, err := repo.AppContext().GetCache().Maintenance(repo.Configuration().RepositoryID)
+	cache, err := repo.AppContext().GetCache().Maintenance(repo.CacheID())
 	if err != nil {
 		fmt.Fprintf(ctx.Stderr, "maintenance: Failed to open local cache %s\n", err)
 		return 1, err

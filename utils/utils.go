@@ -18,6 +18,7 @@ package utils
 
 import (
 	"bufio"
+	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -88,6 +89,11 @@ func shouldCheckUpdate(cachedir string) bool {
 	return true
 }
 
+const (
+	updateCheckTimeout = 10 * time.Second
+	updateFeedMaxSize  = 4 << 20
+)
+
 func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 	if !shouldCheckUpdate(cachedir) {
 		return
@@ -100,7 +106,7 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 
 	req.Header.Set("User-Agent", fmt.Sprintf("plakar/%s (%s/%s)", VERSION, runtime.GOOS, runtime.GOARCH))
 
-	client := http.Client{}
+	client := http.Client{Timeout: updateCheckTimeout}
 	res, err := client.Do(req)
 	if err != nil {
 		return
@@ -108,7 +114,7 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 	defer res.Body.Close()
 
 	var feed []atom.Feed
-	err = xml.NewDecoder(res.Body).Decode(&feed)
+	err = xml.NewDecoder(io.LimitReader(res.Body, updateFeedMaxSize)).Decode(&feed)
 	if err != nil {
 		return
 	}
@@ -417,14 +423,23 @@ func CheckPlaintext(location string, encrypted bool) error {
 
 // IsLoopbackHost reports whether binding host only accepts connections from
 // this machine. An unspecified address (an empty host, 0.0.0.0, ::) accepts
-// from anywhere, and a name is not resolved here: neither counts as loopback.
-func IsLoopbackHost(host string) bool {
+// from anywhere, and name counts as loopback only if every address it resolves
+// to is loopback
+func IsLoopbackHost(ctx context.Context, host string) bool {
 	if host == "" {
 		return false
 	}
-	ip := net.ParseIP(host)
-	if ip == nil {
-		return strings.EqualFold(host, "localhost")
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
 	}
-	return ip.IsLoopback()
+	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil || len(addrs) == 0 {
+		return false
+	}
+	for _, addr := range addrs {
+		if !addr.IsLoopback() {
+			return false
+		}
+	}
+	return true
 }
