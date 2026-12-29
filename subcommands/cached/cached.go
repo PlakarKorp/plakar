@@ -206,13 +206,11 @@ func (cmd *Cached) reportsWorker(ctx context.Context, appCtx *appcontext.AppCont
 }
 
 func (cmd *Cached) flushReports(ctx context.Context, appCtx *appcontext.AppContext, db *reporting.Store) {
-	const deletionPeriod = 30 * 24 * time.Hour
-
 	if err := db.SendReportEntries(ctx, appCtx); err != nil && !errors.Is(err, context.Canceled) {
 		appCtx.GetLogger().Error("reports worker failed: %s", err)
 	}
 
-	if err := db.DeleteOlderThan(time.Now().Add(-deletionPeriod)); err != nil {
+	if err := db.DeleteExpired(time.Now()); err != nil {
 		appCtx.GetLogger().Error("reports worker failed to delete older reports: %s", err)
 	}
 }
