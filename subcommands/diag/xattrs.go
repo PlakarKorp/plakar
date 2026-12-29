@@ -10,6 +10,7 @@ import (
 	"github.com/PlakarKorp/kloset/objects"
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/resources"
+	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/kloset/snapshot/vfs"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/subcommands"
@@ -44,12 +45,23 @@ func (cmd *DiagXattr) Parse(ctx *appcontext.AppContext, args []string) error {
 }
 
 func (cmd *DiagXattr) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
-	snap, pathname, err := locate.OpenSnapshotByPath(repo, cmd.SnapshotPath)
+	ss, err := locate.OpenSourceByPath(repo, cmd.SnapshotPath)
 	if err != nil {
 		return 1, err
 	}
-	defer snap.Close()
 
+	defer ss.Snapshot.Close()
+	for _, sv := range ss.SourceViews {
+		err := svXattr(ctx, repo, sv, ss.Subpath)
+		if err != nil {
+			return 1, err
+		}
+	}
+
+	return 0, nil
+}
+
+func svXattr(ctx *appcontext.AppContext, repo *repository.Repository, sv *snapshot.SourceView, pathname string) error {
 	if pathname == "" {
 		pathname = "/"
 	}
@@ -57,25 +69,25 @@ func (cmd *DiagXattr) Execute(ctx *appcontext.AppContext, repo *repository.Repos
 		pathname += "/"
 	}
 
-	rd, err := repo.GetBlob(resources.RT_XATTR_BTREE, snap.Header.GetSource(0).VFS.Xattrs)
+	rd, err := repo.GetBlob(resources.RT_XATTR_BTREE, sv.Header().VFS.Xattrs)
 	if err != nil {
-		return 1, err
+		return err
 	}
 
 	store := repository.NewRepositoryStore[string, objects.MAC](repo, resources.RT_XATTR_NODE)
 	tree, err := btree.Deserialize(rd, store, vfs.PathCmp)
 	if err != nil {
-		return 1, err
+		return err
 	}
 
-	fs, err := snap.Filesystem()
+	fs, err := sv.Filesystem()
 	if err != nil {
-		return 1, err
+		return err
 	}
 
 	it, err := tree.ScanFrom(pathname)
 	if err != nil {
-		return 1, err
+		return err
 	}
 
 	for it.Next() {
@@ -86,20 +98,20 @@ func (cmd *DiagXattr) Execute(ctx *appcontext.AppContext, repo *repository.Repos
 
 		xattr, err := fs.ResolveXattr(xattrmac)
 		if err != nil {
-			return 1, err
+			return err
 		}
 
 		rd := vfs.NewObjectReader(repo, xattr.ResolvedObject, xattr.Size, -1)
 		value, err := io.ReadAll(rd)
 		if err != nil {
-			return 1, err
+			return err
 		}
 
 		fmt.Fprintln(ctx.Stdout, xattr.Path, xattr.Name, string(value))
 	}
 	if err := it.Err(); err != nil {
-		return 1, err
+		return err
 	}
 
-	return 0, nil
+	return nil
 }

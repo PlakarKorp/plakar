@@ -14,6 +14,9 @@ import (
 	"github.com/PlakarKorp/kloset/connectors"
 	"github.com/PlakarKorp/kloset/objects"
 	"github.com/PlakarKorp/kloset/repository"
+	"github.com/PlakarKorp/kloset/repository/state"
+	"github.com/PlakarKorp/kloset/resources"
+	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/subcommands"
 	ptesting "github.com/PlakarKorp/plakar/testing"
@@ -285,6 +288,165 @@ func TestDiagXattrListsSubtree(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
 	require.Empty(t, bufOut.String())
+}
+
+// xattrMultiSourceSnapshot builds one snapshot with two sources: source 0
+// holds /a, source 1 holds /b, each with xattrs on a file and a subdirectory.
+func xattrMultiSourceSnapshot(t *testing.T) (*repository.Repository, *appcontext.AppContext, *bytes.Buffer, string) {
+	t.Helper()
+	bufOut := bytes.NewBuffer(nil)
+	repo, ctx := ptesting.GenerateRepository(t, bufOut, bytes.NewBuffer(nil), nil)
+	rd := func(s string) func() (io.ReadCloser, error) {
+		return func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(s)), nil }
+	}
+	gen := func(top string) func(chan<- *connectors.Record) {
+		return func(ch chan<- *connectors.Record) {
+			for _, p := range []string{"/", top, top + "/sub"} {
+				ch <- connectors.NewRecord(p, "", objects.FileInfo{Lname: path.Base(p), Lmode: os.ModeDir | 0755}, nil, nil)
+			}
+			ch <- connectors.NewXattr(top+"/sub", "user.dir", objects.AttributeExtended, rd("dir"+top))
+			ch <- connectors.NewRecord(top+"/sub/f.txt", "", objects.FileInfo{Lname: "f.txt", Lmode: 0644, Lsize: 3},
+				[]string{"user.file"}, rd("abc"))
+			ch <- connectors.NewXattr(top+"/sub/f.txt", "user.file", objects.AttributeExtended, rd("file"+top))
+		}
+	}
+
+	builder, err := snapshot.Create(repo, repository.DefaultType, "", objects.NilMac, &snapshot.BuilderOptions{Name: "multi_source"})
+	require.NoError(t, err)
+	for _, top := range []string{"/a", "/b"} {
+		imp, err := ptesting.NewMockImporter(repo.AppContext(), &connectors.Options{},
+			"mock", map[string]string{"location": "mock://place"})
+		require.NoError(t, err)
+		imp.(*ptesting.MockImporter).SetGenerator(gen(top))
+		src, err := snapshot.NewSource(repo.AppContext(), imp)
+		require.NoError(t, err)
+		require.NoError(t, builder.Backup(src))
+	}
+	require.NoError(t, builder.Commit())
+	require.NoError(t, builder.Close())
+	require.NoError(t, builder.Repository().RebuildState())
+	require.Len(t, builder.Header.Sources, 2)
+
+	bufOut.Reset()
+	return repo, ctx, bufOut, hex.EncodeToString(builder.Header.Identifier[:])
+}
+
+func TestDiagXattrMultiSource(t *testing.T) {
+	repo, ctx, bufOut, id := xattrMultiSourceSnapshot(t)
+
+	const (
+		srcA = "/a/sub user.dir dir/a\n/a/sub/f.txt user.file file/a\n"
+		srcB = "/b/sub user.dir dir/b\n/b/sub/f.txt user.file file/b\n"
+	)
+
+	tests := []struct {
+		name string
+		arg  string
+		want string
+	}{
+		{name: "no selector lists every source in order", arg: id, want: srcA + srcB},
+		{name: "source 0 only", arg: id + "@0", want: srcA},
+		{name: "source 1 only", arg: id + "@1", want: srcB},
+		{name: "path within the selected source", arg: id + "@1:/b", want: srcB},
+		{name: "path lists only entries below it", arg: id + "@1:/b/sub", want: "/b/sub/f.txt user.file file/b\n"},
+		{name: "relative path resolves against the source root", arg: id + "@1:b/sub", want: "/b/sub/f.txt user.file file/b\n"},
+		{name: "path of another source matches nothing", arg: id + "@0:/b", want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bufOut.Reset()
+			status, err := runDiag(t, ctx, repo, []string{"diag", "xattr", tt.arg})
+			require.NoError(t, err)
+			require.Equal(t, 0, status)
+			require.Equal(t, tt.want, bufOut.String())
+		})
+	}
+}
+
+func TestDiagXattrMultiSourceRejects(t *testing.T) {
+	repo, ctx, bufOut, id := xattrMultiSourceSnapshot(t)
+
+	tests := []struct {
+		name string
+		arg  string
+	}{
+		{name: "path without a source selector", arg: id + ":/a"},
+		{name: "source index out of range", arg: id + "@2"},
+		{name: "invalid source index", arg: id + "@x"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bufOut.Reset()
+			status, err := runDiag(t, ctx, repo, []string{"diag", "xattr", tt.arg})
+			require.Error(t, err)
+			require.Equal(t, 1, status)
+			require.Empty(t, bufOut.String())
+		})
+	}
+}
+
+func TestDiagXattrMultiSourceReportsReadError(t *testing.T) {
+	repo, ctx, bufOut, id := xattrMultiSourceSnapshot(t)
+
+	// Corrupt only source 1's xattr tree, leaving the snapshot loadable.
+	var snapID objects.MAC
+	raw, err := hex.DecodeString(id)
+	require.NoError(t, err)
+	copy(snapID[:], raw)
+	snap, err := snapshot.Load(repo, snapID)
+	require.NoError(t, err)
+	xattrTree := snap.Header.GetSource(1).VFS.Xattrs
+	require.NoError(t, snap.Close())
+
+	var loc *state.Location
+	for entry, err := range repo.ListBlobs(resources.RT_XATTR_BTREE) {
+		require.NoError(t, err)
+		if entry.Blob == xattrTree {
+			loc = &entry.Location
+		}
+	}
+	require.NotNil(t, loc)
+
+	packName := hex.EncodeToString(loc.Packfile[:])
+	var packPath string
+	root := strings.TrimPrefix(repo.Root(), "fs://")
+	require.NoError(t, filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err == nil && d.Name() == packName {
+			packPath = p
+		}
+		return err
+	}))
+	require.NotEmpty(t, packPath)
+
+	data, err := os.ReadFile(packPath)
+	require.NoError(t, err)
+	for i := loc.Offset; i < loc.Offset+uint64(loc.Length); i++ {
+		data[i] ^= 0xff
+	}
+	require.NoError(t, os.WriteFile(packPath, data, 0600))
+
+	tests := []struct {
+		name string
+		arg  string
+	}{
+		{name: "all sources", arg: id},
+		{name: "broken source selected", arg: id + "@1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bufOut.Reset()
+			status, err := runDiag(t, ctx, repo, []string{"diag", "xattr", tt.arg})
+			require.Error(t, err)
+			require.Equal(t, 1, status)
+		})
+	}
+
+	// The intact source is still readable on its own.
+	bufOut.Reset()
+	status, err := runDiag(t, ctx, repo, []string{"diag", "xattr", id + "@0"})
+	require.NoError(t, err)
+	require.Equal(t, 0, status)
+	require.Equal(t, "/a/sub user.dir dir/a\n/a/sub/f.txt user.file file/a\n", bufOut.String())
 }
 
 // --- diag blob -------------------------------------------------------------
