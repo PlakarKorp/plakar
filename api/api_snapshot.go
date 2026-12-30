@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"mime"
 	"net/http"
 	"path"
 	"strconv"
@@ -21,9 +22,9 @@ import (
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/kloset/snapshot/header"
 	"github.com/PlakarKorp/kloset/snapshot/vfs"
-	"github.com/alecthomas/chroma/formatters"
-	"github.com/alecthomas/chroma/lexers"
-	"github.com/alecthomas/chroma/styles"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"go.omarpolo.com/ttlmap"
@@ -194,14 +195,17 @@ func renderAuto(w http.ResponseWriter, r *http.Request, entryPath string, entry 
 }
 
 func renderCode(w http.ResponseWriter, entryPath string, entry *vfs.Entry, file io.ReadCloser) error {
-	// For files >4MB skip syntax highlighting to avoid reading the entire file into memory.
-	if entry.Size() > 4<<20 {
+	// Highlighting costs up to quadratic time in the input for some lexers:
+	// above 64 KiB, serve the file as plain styled text.
+	if entry.Size() > 64<<10 {
 		return renderTextStyled(w, file)
 	}
 
 	lexer := lexers.Match(entryPath)
 	if lexer == nil {
-		lexer = lexers.Get(entry.ResolvedObject.ContentType)
+		if mt, _, err := mime.ParseMediaType(entry.ResolvedObject.ContentType); err == nil {
+			lexer = lexers.MatchMimeType(mt)
+		}
 	}
 	if lexer == nil {
 		lexer = lexers.Fallback // Fallback if no lexer is found
@@ -219,7 +223,7 @@ func renderCode(w http.ResponseWriter, entryPath string, entry *vfs.Entry, file 
 		return err
 	}
 
-	iterator, err := lexer.Tokenise(nil, string(content))
+	iterator, err := lexer.Tokenise(string(content))
 	if err != nil {
 		return err
 	}
@@ -499,14 +503,10 @@ func (ui *uiserver) snapshotVFSChildren(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	if limit == 0 {
-		limit = int64(summary.Directory.Children)
-	}
-
 	var i int64
-	for child := range iter {
-		if child == nil {
-			break
+	for child, err := range iter {
+		if err != nil {
+			return err
 		}
 		if i < offset {
 			i++
@@ -562,7 +562,7 @@ func (ui *uiserver) snapshotVFSChunks(w http.ResponseWriter, r *http.Request) er
 
 	entry, err := fs.GetEntry(entrypath)
 	if err != nil {
-		return nil
+		return err
 	}
 
 	var tot int
@@ -608,7 +608,8 @@ func (ui *uiserver) snapshotVFSSearch(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 
-	var offset, limit int
+	var offset int
+	limit := 50
 	var pattern string
 	if str := r.URL.Query().Get("offset"); str != "" {
 		o, err := strconv.ParseInt(str, 10, 32)
@@ -623,8 +624,8 @@ func (ui *uiserver) snapshotVFSSearch(w http.ResponseWriter, r *http.Request) er
 			return parameterError("limit", BadNumber, err)
 		}
 		limit = int(o)
-		if limit <= 0 {
-			limit = 50
+		if limit < 0 {
+			return parameterError("limit", BadNumber, ErrNumberOutOfRange)
 		}
 	}
 

@@ -1,10 +1,15 @@
 package utils
 
 import (
+	"context"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -140,4 +145,112 @@ func TestGetCacheDir(t *testing.T) {
 	_, err = os.Stat(cacheDir)
 	require.NoError(t, err)
 	require.True(t, filepath.IsAbs(cacheDir), "Cache directory should be an absolute path")
+}
+
+func TestIsLoopbackHost(t *testing.T) {
+	tests := []struct {
+		host string
+		want bool
+	}{
+		{"localhost", true},
+		{"LOCALHOST", true},
+		{"127.0.0.1", true},
+		{"127.1.2.3", true},
+		{"::1", true},
+		{"", false},
+		{"0.0.0.0", false},
+		{"::", false},
+		{"192.0.2.1", false},
+		{"example.com", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.host, func(t *testing.T) {
+			require.Equal(t, tt.want, IsLoopbackHost(t.Context(), tt.host))
+		})
+	}
+}
+
+// roundTripFunc lets a plain function stand in as an http.RoundTripper.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func withTransport(t *testing.T, rt http.RoundTripper) {
+	t.Helper()
+	old := http.DefaultTransport
+	http.DefaultTransport = rt
+	t.Cleanup(func() { http.DefaultTransport = old })
+}
+
+// The feed is asked for before the command runs, so a peer that accepts
+// the request and then says nothing must not block it indefinitely.
+func TestCheckUpdateGivesUpOnSilentFeed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		withVersion(t, "v1.0.0")
+		withTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			<-req.Context().Done()
+			return nil, req.Context().Err()
+		}))
+
+		started := time.Now()
+		_, err := CheckUpdate(t.TempDir())
+		require.Error(t, err)
+		require.LessOrEqual(t, time.Since(started), updateCheckTimeout)
+	})
+}
+
+// stalledBody is a response body that yields no data for as long as the
+// request is still wanted.
+type stalledBody struct{ ctx context.Context }
+
+func (b stalledBody) Read([]byte) (int, error) {
+	<-b.ctx.Done()
+	return 0, b.ctx.Err()
+}
+
+func (b stalledBody) Close() error { return nil }
+
+// Likewise when the response headers come through but the feed never does.
+func TestCheckUpdateGivesUpOnStalledFeed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		withVersion(t, "v1.0.0")
+		withTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: stalledBody{req.Context()}, Request: req}, nil
+		}))
+
+		started := time.Now()
+		_, err := CheckUpdate(t.TempDir())
+		require.Error(t, err)
+		require.LessOrEqual(t, time.Since(started), updateCheckTimeout)
+	})
+}
+
+// oversizedFeed opens like a valid feed and then keeps producing entries
+// up to 16 times the size that is accepted, recording how many bytes were
+// taken from it.
+type oversizedFeed struct{ read int }
+
+func (f *oversizedFeed) Read(p []byte) (int, error) {
+	if f.read > 16*updateFeedMaxSize {
+		return 0, io.EOF
+	}
+	chunk := "<entry><title>v9.9.9</title></entry>"
+	if f.read == 0 {
+		chunk = `<feed xmlns="http://www.w3.org/2005/Atom">`
+	}
+	n := copy(p, chunk)
+	f.read += n
+	return n, nil
+}
+
+func TestCheckUpdateBoundsFeedSize(t *testing.T) {
+	withVersion(t, "v1.0.0")
+	feed := &oversizedFeed{}
+	withTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(feed), Request: req}, nil
+	}))
+
+	_, err := CheckUpdate(t.TempDir())
+	require.Error(t, err, "a feed cut off at the limit must be rejected")
+	require.LessOrEqual(t, feed.read, updateFeedMaxSize)
 }

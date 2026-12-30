@@ -24,13 +24,16 @@ func freeAddr(t *testing.T) string {
 	return l.Addr().String()
 }
 
+const testToken = "test-token"
+
 // runHTTPMount parses and executes `mount -to http://ADDR <snapshotPath>` in
-// the background and returns the base URL once the server accepts
-// connections. The server is shut down (and its exit status checked) when
+// the background, with PLAKAR_MOUNT_TOKEN set to testToken, and returns the
+// base URL once the server accepts connections. The server is shut down (and its exit status checked) when
 // the test ends.
 func runHTTPMount(t *testing.T, ctx *appcontext.AppContext, repo *repository.Repository, snapshotPath string) string {
 	t.Helper()
 	addr := freeAddr(t)
+	t.Setenv("PLAKAR_MOUNT_TOKEN", testToken)
 
 	cmd := &Mount{}
 	require.NoError(t, cmd.Parse(ctx, []string{"-to", "http://" + addr, snapshotPath}))
@@ -66,9 +69,15 @@ func runHTTPMount(t *testing.T, ctx *appcontext.AppContext, repo *repository.Rep
 	return "http://" + addr
 }
 
-func httpGet(t *testing.T, url string) (int, string) {
+// httpGet fetches url, authenticated with token unless it is empty.
+func httpGet(t *testing.T, url, token string) (int, string) {
 	t.Helper()
-	resp, err := http.Get(url)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	require.NoError(t, err)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	b, err := io.ReadAll(resp.Body)
@@ -95,12 +104,17 @@ func TestMountExecuteHTTPChrootedToSubdir(t *testing.T) {
 	// server is chrooted to it.
 	base := runHTTPMount(t, ctx, repo, prefix+":subdir")
 
-	status, body := httpGet(t, base+"/hello.txt")
+	status, _ := httpGet(t, base+"/hello.txt", "")
+	require.Equal(t, http.StatusUnauthorized, status)
+	status, _ = httpGet(t, base+"/hello.txt", "wrong")
+	require.Equal(t, http.StatusUnauthorized, status)
+
+	status, body := httpGet(t, base+"/hello.txt", testToken)
 	require.Equal(t, http.StatusOK, status)
 	require.Equal(t, "hello world", body)
 
 	// files outside the chroot are not reachable
-	status, _ = httpGet(t, base+"/top.txt")
+	status, _ = httpGet(t, base+"/top.txt", testToken)
 	require.Equal(t, http.StatusNotFound, status)
 }
 
@@ -111,7 +125,7 @@ func TestMountExecuteHTTPSnapshotRoot(t *testing.T) {
 	// their absolute snapshot path.
 	base := runHTTPMount(t, ctx, repo, prefix+":/")
 
-	status, body := httpGet(t, base+importerDir+"/subdir/hello.txt")
+	status, body := httpGet(t, base+importerDir+"/subdir/hello.txt", testToken)
 	require.Equal(t, http.StatusOK, status)
 	require.Equal(t, "hello world", body)
 }
@@ -122,10 +136,10 @@ func TestMountExecuteHTTPSnapshotIDOnly(t *testing.T) {
 	// Without a path, the snapshot is mounted at its importer root.
 	base := runHTTPMount(t, ctx, repo, prefix)
 
-	status, body := httpGet(t, base+"/top.txt")
+	status, body := httpGet(t, base+"/top.txt", testToken)
 	require.Equal(t, http.StatusOK, status)
 	require.Equal(t, "top", body)
-	status, body = httpGet(t, fmt.Sprintf("%s/subdir/hello.txt", base))
+	status, body = httpGet(t, fmt.Sprintf("%s/subdir/hello.txt", base), testToken)
 	require.Equal(t, http.StatusOK, status)
 	require.Equal(t, "hello world", body)
 }

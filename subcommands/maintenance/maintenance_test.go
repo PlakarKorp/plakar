@@ -541,7 +541,7 @@ func TestSweepUncoloursReusedPackfile(t *testing.T) {
 		revived = m
 		break
 	}
-	mcache, err := repo.AppContext().GetCache().Maintenance(repo.Configuration().RepositoryID)
+	mcache, err := repo.AppContext().GetCache().Maintenance(repo.CacheID())
 	require.NoError(t, err)
 	require.NoError(t, mcache.PutPackfile(objects.RandomMAC(), revived))
 
@@ -601,7 +601,7 @@ func TestSweepUncolourPersistsWhenSomeDeletionsOccur(t *testing.T) {
 	}
 
 	// Revive ONE coloured packfile by faking a concurrent backup.
-	mcache, err := repo.AppContext().GetCache().Maintenance(repo.Configuration().RepositoryID)
+	mcache, err := repo.AppContext().GetCache().Maintenance(repo.CacheID())
 	require.NoError(t, err)
 	var revived objects.MAC
 	for m := range coloured {

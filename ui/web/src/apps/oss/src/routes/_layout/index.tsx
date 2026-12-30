@@ -3,7 +3,7 @@ import { Main } from "@plakar-ui/common/layouts";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { CardActivity } from "~/components/dashboard/activity";
-import { CardAlerting } from "~/components/dashboard/alerts";
+import { CardLatestRuns } from "~/components/dashboard/latest-runs";
 import { CardLatestSnapshots } from "~/components/dashboard/latest-snapshots";
 import { DashboardStats } from "~/components/dashboard/stats";
 
@@ -17,8 +17,6 @@ export const Route = createFileRoute("/_layout/")({
 });
 
 function Component() {
-  const repositoryInfo = Route.useLoaderData().item;
-
   return (
     <Main
       icon="house"
@@ -32,9 +30,7 @@ function Component() {
           <CardLatestSnapshots />
           <div className="flex flex-col gap-3 lg:gap-4">
             <CardActivity />
-            <CardAlerting
-              repositoryId={repositoryInfo.configuration.repository_id.Value}
-            />
+            <CardLatestRuns />
           </div>
         </div>
       </div>

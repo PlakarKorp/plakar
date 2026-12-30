@@ -47,10 +47,3 @@ export const NotificationsListSchema = z.object({
   total: z.number(),
   items: z.array(NotificationSchema),
 });
-
-export const AccountServicesAlertingSchema = z.object({
-  enabled: z.boolean(),
-  email_report: z.boolean(),
-});
-
-export type AlertingSettings = z.infer<typeof AccountServicesAlertingSchema>;

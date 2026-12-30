@@ -6,9 +6,11 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/reporting"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -40,6 +42,15 @@ type Subcommand interface {
 	GetRepositorySecret() []byte
 	GetFlags() CommandFlags
 	setFlags(CommandFlags)
+}
+
+// Reporter is implemented by commands that produce a report.
+type Reporter interface {
+	ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error)
+
+	// DescribeRun tells the type and the target of the run, and false when
+	// the command only previews what it would do.
+	DescribeRun() (reporting.Run, bool)
 }
 
 type SubcommandBase struct {
@@ -244,11 +255,17 @@ func Lookup(arguments []string) (Subcommand, []string, []string) {
 // annotationPath records which registered command a leaf of the tree stands for.
 const annotationPath = "plakar.command"
 
+// findMu serializes root.Find: cobra merges persistent flags into the command
+// tree while it looks a command up, so concurrent callers sharing a root race.
+var findMu sync.Mutex
+
 // Resolve returns the command the arguments name and what is left for it.
 // Cobra matches the longest path, so "diag snapshot" wins over "diag" without
 // registration order having to arrange it.
 func Resolve(root *cobra.Command, args []string) (Subcommand, []string, []string) {
+	findMu.Lock()
 	c, rest, err := root.Find(args)
+	findMu.Unlock()
 	if err != nil || c == root {
 		return nil, nil, args
 	}

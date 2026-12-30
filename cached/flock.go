@@ -41,7 +41,6 @@ func (lock *FileLock) Lock() error {
 }
 
 func (lock *FileLock) Unlock() {
-	os.Remove(lock.Path)
 	lock.file.Close()
 	lock.file = nil
 }

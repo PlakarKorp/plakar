@@ -51,11 +51,16 @@ func (b *lockedBuffer) String() string {
 // testRepo is an on-disk fs repository that cached can be asked to rebuild.
 type testRepo struct {
 	location string
-	id       uuid.UUID
+	cacheID  uuid.UUID
 	secret   []byte
 }
 
 func createTestRepo(t *testing.T, ctx *appcontext.AppContext, passphrase []byte) *testRepo {
+	t.Helper()
+	return createTestRepoWithID(t, ctx, passphrase, uuid.New())
+}
+
+func createTestRepoWithID(t *testing.T, ctx *appcontext.AppContext, passphrase []byte, repositoryID uuid.UUID) *testRepo {
 	t.Helper()
 
 	root, err := os.MkdirTemp("", "cr")
@@ -67,6 +72,7 @@ func createTestRepo(t *testing.T, ctx *appcontext.AppContext, passphrase []byte)
 	require.NoError(t, err)
 
 	config := storage.NewConfiguration()
+	config.RepositoryID = repositoryID
 	hasher := hashing.GetHasher(hashing.DEFAULT_HASHING_ALGORITHM)
 
 	var key []byte
@@ -90,11 +96,16 @@ func createTestRepo(t *testing.T, ctx *appcontext.AppContext, passphrase []byte)
 	require.NoError(t, err)
 	require.NoError(t, store.Create(ctx, wrapped))
 
-	return &testRepo{location: location, id: config.RepositoryID, secret: key}
+	// Opened in a context of its own, not to create the cache the tests look for.
+	repo, err := repository.New(newCachedCtx(t).GetInner(), key, store, wrapped)
+	require.NoError(t, err)
+	defer repo.Close()
+
+	return &testRepo{location: location, cacheID: repo.CacheID(), secret: key}
 }
 
 func (r *testRepo) stateDB(ctx *appcontext.AppContext) string {
-	return filepath.Join(ctx.CacheDir, caching.CACHE_VERSION, "store", r.id.String(), "state.db")
+	return filepath.Join(ctx.CacheDir, caching.CACHE_VERSION, "store", r.cacheID.String(), "state.db")
 }
 
 // startServer runs ListenAndServe on a short socket and returns once it
@@ -179,7 +190,7 @@ func TestServerRebuildsState(t *testing.T) {
 	repo := createTestRepo(t, ctx, nil)
 
 	resp := rpc(t, cmd.socketPath, &cached.RequestPkt{
-		RepoID:      repo.id,
+		CacheID:     repo.cacheID,
 		StoreConfig: storeConfig(repo),
 	})
 	require.Equal(t, 0, resp.ExitCode, resp.Err)
@@ -189,14 +200,14 @@ func TestServerRebuildsState(t *testing.T) {
 
 	// A second request for the same repository reuses the job goroutine.
 	resp = rpc(t, cmd.socketPath, &cached.RequestPkt{
-		RepoID:      repo.id,
+		CacheID:     repo.cacheID,
 		StoreConfig: storeConfig(repo),
 	})
 	require.Equal(t, 0, resp.ExitCode, resp.Err)
 
 	cmd.jobMtx.Lock()
 	n := len(cmd.jobQueue)
-	_, ok := cmd.jobQueue[repo.id]
+	_, ok := cmd.jobQueue[repo.cacheID]
 	cmd.jobMtx.Unlock()
 	require.Equal(t, 1, n)
 	require.True(t, ok)
@@ -207,7 +218,7 @@ func TestServerFireAndForget(t *testing.T) {
 	repo := createTestRepo(t, ctx, nil)
 
 	resp := rpc(t, cmd.socketPath, &cached.RequestPkt{
-		RepoID:        repo.id,
+		CacheID:       repo.cacheID,
 		StoreConfig:   storeConfig(repo),
 		FireAndForget: true,
 	})
@@ -220,7 +231,7 @@ func TestServerEncryptedRepository(t *testing.T) {
 	repo := createTestRepo(t, ctx, []byte("correct horse battery staple"))
 
 	resp := rpc(t, cmd.socketPath, &cached.RequestPkt{
-		RepoID:      repo.id,
+		CacheID:     repo.cacheID,
 		StoreConfig: storeConfig(repo),
 		Secret:      []byte("definitely not the derived key"),
 	})
@@ -229,32 +240,32 @@ func TestServerEncryptedRepository(t *testing.T) {
 
 	// A failed setup must not leave a job registered for the repository.
 	cmd.jobMtx.Lock()
-	_, ok := cmd.jobQueue[repo.id]
+	_, ok := cmd.jobQueue[repo.cacheID]
 	cmd.jobMtx.Unlock()
 	require.False(t, ok)
 
 	resp = rpc(t, cmd.socketPath, &cached.RequestPkt{
-		RepoID:      repo.id,
+		CacheID:     repo.cacheID,
 		StoreConfig: storeConfig(repo),
 		Secret:      repo.secret,
 	})
 	require.Equal(t, 0, resp.ExitCode, resp.Err)
 }
 
-// The repository id in the request must match the store: otherwise state for
+// The cache id in the request must match the repository: otherwise state for
 // one repository could be written under another's cache directory.
-func TestServerRejectsMismatchedRepoID(t *testing.T) {
+func TestServerRejectsMismatchedCacheID(t *testing.T) {
 	cmd, ctx, _ := startServer(t)
 	repo := createTestRepo(t, ctx, nil)
 
 	wrong := uuid.New()
 	resp := rpc(t, cmd.socketPath, &cached.RequestPkt{
-		RepoID:      wrong,
+		CacheID:     wrong,
 		StoreConfig: storeConfig(repo),
 	})
 	require.Equal(t, exitcodes.Failure, resp.ExitCode)
-	require.Contains(t, resp.Err, "invalid uuid given")
-	require.Contains(t, resp.Err, repo.id.String())
+	require.Contains(t, resp.Err, "invalid cache id given")
+	require.Contains(t, resp.Err, repo.cacheID.String())
 
 	cmd.jobMtx.Lock()
 	_, ok := cmd.jobQueue[wrong]
@@ -266,7 +277,7 @@ func TestServerRejectsUnopenableStore(t *testing.T) {
 	cmd, _, _ := startServer(t)
 
 	resp := rpc(t, cmd.socketPath, &cached.RequestPkt{
-		RepoID:      uuid.New(),
+		CacheID:     uuid.New(),
 		StoreConfig: map[string]string{"location": filepath.Join(t.TempDir(), "nope")},
 	})
 	require.Equal(t, exitcodes.Failure, resp.ExitCode)
@@ -281,7 +292,7 @@ func TestServerIngestAndReopen(t *testing.T) {
 	repo := createTestRepo(t, ctx, nil)
 	req := func(stateID objects.MAC) *cached.ResponsePkt {
 		return rpc(t, cmd.socketPath, &cached.RequestPkt{
-			RepoID:      repo.id,
+			CacheID:     repo.cacheID,
 			StoreConfig: storeConfig(repo),
 			StateID:     stateID,
 		})

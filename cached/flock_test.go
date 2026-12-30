@@ -35,9 +35,6 @@ func TestLockedFileAcquiresAndUnlocks(t *testing.T) {
 	if lock.file != nil {
 		t.Error("lock.file should be nil after Unlock()")
 	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Errorf("lock file should be removed after Unlock(), stat err = %v", err)
-	}
 }
 
 func TestLockReusesSameFileLock(t *testing.T) {

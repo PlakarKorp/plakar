@@ -14,7 +14,7 @@ import (
 // reaches the page as markup, and every rendering is sandboxed.
 func TestSnapshotReaderRenderingIsSafe(t *testing.T) {
 	const payload = `<script>alert("x")</script>`
-	big := strings.Repeat("a", 4<<20) + payload // above the highlighting limit
+	big := strings.Repeat("a", 64<<10) + payload // above the highlighting limit
 
 	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
 	snap := ptesting.GenerateSnapshot(t, repo, []ptesting.MockFile{
@@ -69,7 +69,7 @@ func TestSnapshotReaderRenderingIsSafe(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code)
 		body := w.Body.String()
 		require.Contains(t, body, "<pre>")
-		require.NotContains(t, body, "<span", "no highlighting above 4MB")
+		require.NotContains(t, body, "<span", "no highlighting above 64 KiB")
 		require.NotContains(t, body, payload)
 		require.True(t, strings.HasSuffix(body, "&lt;script&gt;alert(&#34;x&#34;)&lt;/script&gt;</pre></body></html>"))
 	})

@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"testing"
+	"time"
 
 	_ "github.com/PlakarKorp/integrations/fs/importer"
 
@@ -22,6 +23,7 @@ type MockFile struct {
 	IsDir   bool
 	Mode    os.FileMode
 	Content []byte
+	Target  string
 }
 
 func NewMockDir(path string) MockFile {
@@ -37,6 +39,14 @@ func NewMockFile(path string, mode os.FileMode, content string) MockFile {
 		Path:    path,
 		Mode:    mode,
 		Content: []byte(content),
+	}
+}
+
+func NewMockSymlink(path, target string) MockFile {
+	return MockFile{
+		Path:   path,
+		Mode:   os.ModeSymlink | 0777,
+		Target: target,
 	}
 }
 
@@ -62,7 +72,7 @@ func (m *MockFile) ScanResult() *connectors.Record {
 			Lusername:  "flan",
 			Lgroupname: "hacker",
 		}
-		return connectors.NewRecord(m.Path, "", info, nil, func() (io.ReadCloser, error) {
+		return connectors.NewRecord(m.Path, m.Target, info, nil, func() (io.ReadCloser, error) {
 			if m.IsDir {
 				return nil, os.ErrNotExist
 			}
@@ -78,6 +88,8 @@ type testingOptions struct {
 	name string
 	tags []string
 	gen  func(chan<- *connectors.Record)
+
+	timestamp time.Time
 }
 
 func newTestingOptions() *testingOptions {
@@ -100,6 +112,12 @@ func WithTags(tags []string) TestingOptions {
 	}
 }
 
+func WithTimestamp(timestamp time.Time) TestingOptions {
+	return func(o *testingOptions) {
+		o.timestamp = timestamp
+	}
+}
+
 func GenerateFiles(t *testing.T, files []MockFile) string {
 	tmpBackupDir, err := os.MkdirTemp("", "tmp_to_backup")
 	require.NoError(t, err)
@@ -109,9 +127,12 @@ func GenerateFiles(t *testing.T, files []MockFile) string {
 
 	for _, file := range files {
 		dest := filepath.Join(tmpBackupDir, filepath.FromSlash(file.Path))
-		if file.IsDir {
+		switch {
+		case file.IsDir:
 			err = os.MkdirAll(dest, file.Mode)
-		} else {
+		case file.Mode&os.ModeSymlink != 0:
+			err = os.Symlink(file.Target, dest)
+		default:
 			err = os.WriteFile(dest, file.Content, file.Mode)
 		}
 		require.NoError(t, err)
@@ -136,6 +157,8 @@ func GenerateSnapshot(t *testing.T, repo *repository.Repository, files []MockFil
 	builder, err := snapshot.Create(repo, repository.DefaultType, "", objects.NilMac, &snapshot.BuilderOptions{
 		Name: o.name,
 		Tags: o.tags,
+
+		ForcedTimestamp: o.timestamp,
 	})
 	require.NoError(t, err)
 	require.NotNil(t, builder)

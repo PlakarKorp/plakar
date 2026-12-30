@@ -12,6 +12,7 @@ import (
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
 	"github.com/PlakarKorp/plakar/cached"
+	"github.com/PlakarKorp/plakar/reporting"
 	"github.com/PlakarKorp/plakar/ui/stdio"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/stretchr/testify/require"
@@ -19,9 +20,9 @@ import (
 )
 
 // fakeCached serves ctx.CacheDir/cached.sock in place of the cached daemon:
-// it completes the version handshake, reads one request, and either closes
-// the connection (success) or answers with replyErr. Like the real daemon,
-// a successful request rebuilds the repository state (when repo is not nil).
+// it completes the version handshake, reads one request, and answers with
+// success or with replyErr. Like the real daemon, a successful request
+// rebuilds the repository state (when repo is not nil).
 // It returns a counter of requests served.
 func fakeCached(t *testing.T, ctx *appcontext.AppContext, repo *repository.Repository, replyErr string) *int {
 	t.Helper()
@@ -67,8 +68,10 @@ func fakeCached(t *testing.T, ctx *appcontext.AppContext, repo *repository.Repos
 				if repo != nil {
 					if err := repo.RebuildState(); err != nil {
 						enc.Encode(&cached.ResponsePkt{Err: err.Error(), ExitCode: 1})
+						return
 					}
 				}
+				enc.Encode(&cached.ResponsePkt{})
 			}()
 		}
 	}()
@@ -77,7 +80,7 @@ func fakeCached(t *testing.T, ctx *appcontext.AppContext, repo *repository.Repos
 
 var lastRepo *repository.Repository
 
-func setupBackup(t *testing.T) (*Backup, *appcontext.AppContext, func() (int, error, objects.MAC, error), string) {
+func setupBackup(t *testing.T) (*Backup, *appcontext.AppContext, func() (int, *reporting.Report, error), string) {
 	t.Helper()
 	bufOut := bytes.NewBuffer(nil)
 	bufErr := bytes.NewBuffer(nil)
@@ -92,11 +95,21 @@ func setupBackup(t *testing.T) (*Backup, *appcontext.AppContext, func() (int, er
 	ctx.Stderr = bufErr
 
 	cmd := &Backup{}
-	run := func() (int, error, objects.MAC, error) {
-		return cmd.DoBackup(ctx, repo)
+	run := func() (int, *reporting.Report, error) {
+		return cmd.ExecuteReport(ctx, repo)
 	}
 	lastRepo = repo
 	return cmd, ctx, run, tmpBackupDir
+}
+
+// backupReport checks that report is a backup report carrying a snapshot
+// identifier, and returns it along with that identifier.
+func backupReport(t *testing.T, report *reporting.Report) (*reporting.BackupReport, objects.MAC) {
+	t.Helper()
+	require.NotNil(t, report)
+	require.NotNil(t, report.Backup)
+	require.Len(t, report.Backup.SnapshotID, len(objects.MAC{}))
+	return report.Backup, objects.MAC(report.Backup.SnapshotID)
 }
 
 func TestBackupCheckSucceedsOnFreshSnapshot(t *testing.T) {
@@ -104,10 +117,11 @@ func TestBackupCheckSucceedsOnFreshSnapshot(t *testing.T) {
 	served := fakeCached(t, ctx, lastRepo, "")
 
 	require.NoError(t, cmd.Parse(ctx, []string{"-check", src}))
-	status, err, id, warning := run()
+	status, report, err := run()
 	require.NoError(t, err)
-	require.NoError(t, warning)
 	require.Equal(t, 0, status)
+	br, id := backupReport(t, report)
+	require.Zero(t, br.Errors)
 	require.NotEqual(t, objects.NilMac, id, "a committed snapshot id is returned")
 	require.Equal(t, 1, *served, "-check rebuilds the state through cached once")
 }
@@ -117,8 +131,9 @@ func TestBackupCheckRebuildFailure(t *testing.T) {
 	fakeCached(t, ctx, nil, "cached exploded")
 
 	require.NoError(t, cmd.Parse(ctx, []string{"-check", src}))
-	status, err, _, _ := run()
+	status, report, err := run()
 	require.Equal(t, 1, status)
+	require.Nil(t, report)
 	require.ErrorContains(t, err, "failed to rebuild state")
 	require.ErrorContains(t, err, "cached exploded")
 }
@@ -127,10 +142,12 @@ func TestBackupReturnsSnapshotIdentifier(t *testing.T) {
 	cmd, ctx, run, src := setupBackup(t)
 
 	require.NoError(t, cmd.Parse(ctx, []string{"-tag", "a,b", src}))
-	status, err, id, warning := run()
+	status, report, err := run()
 	require.NoError(t, err)
-	require.NoError(t, warning)
 	require.Equal(t, 0, status)
+
+	br, id := backupReport(t, report)
+	require.Zero(t, br.Errors)
 
 	// the returned identifier designates the snapshot we just made
 	snap, err := snapshot.Load(lastRepo, id)
@@ -151,18 +168,19 @@ func unreadableDir(t *testing.T, root string) {
 	t.Cleanup(func() { os.Chmod(d, 0o755) })
 }
 
-func TestBackupWithScanErrorsReturnsWarning(t *testing.T) {
+func TestBackupWithScanErrorsReportsErrors(t *testing.T) {
 	cmd, ctx, run, src := setupBackup(t)
 	unreadableDir(t, src)
 
 	require.NoError(t, cmd.Parse(ctx, []string{src}))
-	status, err, id, warning := run()
+	status, report, err := run()
 	// errors on individual entries do not fail the backup...
 	require.NoError(t, err)
 	require.Equal(t, 0, status)
+	br, id := backupReport(t, report)
 	require.NotEqual(t, objects.NilMac, id)
-	// ...but are reported as a warning
-	require.ErrorContains(t, warning, "errors during backup")
+	// ...but are counted in the report
+	require.NotZero(t, br.Errors)
 }
 
 func TestBackupDryRunWithScanErrorsFails(t *testing.T) {
@@ -170,7 +188,8 @@ func TestBackupDryRunWithScanErrorsFails(t *testing.T) {
 	unreadableDir(t, src)
 
 	require.NoError(t, cmd.Parse(ctx, []string{"-dry-run", src}))
-	status, err, _, _ := run()
+	status, report, err := run()
 	require.Equal(t, 1, status)
+	require.Nil(t, report)
 	require.ErrorContains(t, err, "failed to scan some files")
 }

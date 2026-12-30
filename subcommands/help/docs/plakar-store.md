@@ -35,7 +35,7 @@ The subcommands are as follows:
 
 **check** *name*
 
-> Check wether the store identified by
+> Check whether the store identified by
 > *name*
 > is properly configured.
 

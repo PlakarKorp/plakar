@@ -1,6 +1,7 @@
 package cached
 
 import (
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -65,6 +66,10 @@ type serverBehavior struct {
 	// closeAfterRequest hangs up after reading the request without sending a
 	// response (client should observe EOF).
 	closeAfterRequest bool
+
+	// truncateResponse hangs up in the middle of the first field name of
+	// the response (client should observe an unexpected EOF).
+	truncateResponse bool
 
 	// onRequest, if set, receives every decoded request packet.
 	onRequest func(*RequestPkt)
@@ -162,6 +167,14 @@ func serveConn(conn net.Conn, b serverBehavior) {
 	if resp == nil {
 		resp = &ResponsePkt{}
 	}
+	if b.truncateResponse {
+		data, err := msgpack.Marshal(resp)
+		if err != nil {
+			return
+		}
+		_, _ = conn.Write(data[:3])
+		return
+	}
 	_ = enc.Encode(resp)
 }
 
@@ -174,11 +187,11 @@ func TestRebuildStateFromStoreSuccess(t *testing.T) {
 		response:  &ResponsePkt{ExitCode: 0},
 	})
 
-	repoID := uuid.New()
+	cacheID := uuid.New()
 	storeConfig := map[string]string{"location": "fs:/tmp/repo"}
 	ctx.SetSecret([]byte("s3cr3t"))
 
-	code, err := RebuildStateFromStore(ctx, repoID, storeConfig, false)
+	code, err := RebuildStateFromStore(ctx, cacheID, storeConfig, false)
 	if err != nil {
 		t.Fatalf("RebuildStateFromStore() error = %v", err)
 	}
@@ -189,8 +202,8 @@ func TestRebuildStateFromStoreSuccess(t *testing.T) {
 	if got == nil {
 		t.Fatal("server never received a request")
 	}
-	if got.RepoID != repoID {
-		t.Errorf("RepoID = %v, want %v", got.RepoID, repoID)
+	if got.CacheID != cacheID {
+		t.Errorf("CacheID = %v, want %v", got.CacheID, cacheID)
 	}
 	if got.StoreConfig["location"] != "fs:/tmp/repo" {
 		t.Errorf("StoreConfig = %v, want location set", got.StoreConfig)
@@ -215,13 +228,13 @@ func TestRebuildStateFromStateFileSuccess(t *testing.T) {
 		onRequest: func(p *RequestPkt) { got = p },
 	})
 
-	repoID := uuid.New()
+	cacheID := uuid.New()
 	var stateID objects.MAC
 	for i := range stateID {
 		stateID[i] = byte(i)
 	}
 
-	code, err := RebuildStateFromStateFile(ctx, stateID, repoID, map[string]string{}, true)
+	code, err := RebuildStateFromStateFile(ctx, stateID, cacheID, map[string]string{}, true)
 	if err != nil {
 		t.Fatalf("RebuildStateFromStateFile() error = %v", err)
 	}
@@ -279,17 +292,37 @@ func TestRebuildStateNonZeroExitNoError(t *testing.T) {
 func TestRebuildStateServerClosesAfterRequest(t *testing.T) {
 	ctx := newTestContext(t)
 
-	// Server reads the request then hangs up without replying. The decode loop
-	// hits io.EOF and returns success (code 0, nil err) per the current
-	// implementation.
+	// Server reads the request then hangs up without replying, as a cached
+	// that crashes or is killed during the rebuild does.
 	startFakeServer(t, ctx, serverBehavior{closeAfterRequest: true})
 
 	code, err := RebuildStateFromStore(ctx, uuid.New(), nil, false)
-	if err != nil {
-		t.Fatalf("unexpected error = %v", err)
+	if err == nil {
+		t.Fatal("expected an error when cached hangs up without a response")
 	}
-	if code != 0 {
-		t.Errorf("exit code = %d, want 0", code)
+	if code == 0 {
+		t.Error("exit code = 0, want non-zero")
+	}
+	if !errors.Is(err, io.EOF) {
+		t.Errorf("error = %v, want it to wrap io.EOF", err)
+	}
+}
+
+func TestRebuildStateServerTruncatesResponse(t *testing.T) {
+	ctx := newTestContext(t)
+
+	// Server hangs up in the middle of the response packet.
+	startFakeServer(t, ctx, serverBehavior{truncateResponse: true})
+
+	code, err := RebuildStateFromStore(ctx, uuid.New(), nil, false)
+	if err == nil {
+		t.Fatal("expected an error when cached hangs up in the middle of a response")
+	}
+	if code == 0 {
+		t.Error("exit code = 0, want non-zero")
+	}
+	if !errors.Is(err, io.ErrUnexpectedEOF) || !strings.Contains(err.Error(), "without a response") {
+		t.Errorf("error = %v, want a missing response error wrapping io.ErrUnexpectedEOF", err)
 	}
 }
 
@@ -434,20 +467,20 @@ func TestRebuildStateRequestPropagatesPayload(t *testing.T) {
 		response:  &ResponsePkt{},
 	})
 
-	repoID := uuid.New()
+	cacheID := uuid.New()
 	stateID := objects.MAC{0xaa, 0xbb, 0xcc}
 	cfg := map[string]string{"a": "1", "b": "2"}
 	ctx.SetSecret([]byte("key"))
 
-	if _, err := RebuildStateFromStateFile(ctx, stateID, repoID, cfg, false); err != nil {
+	if _, err := RebuildStateFromStateFile(ctx, stateID, cacheID, cfg, false); err != nil {
 		t.Fatalf("RebuildStateFromStateFile() error = %v", err)
 	}
 
 	if got == nil {
 		t.Fatal("no request received")
 	}
-	if got.RepoID != repoID || got.StateID != stateID {
-		t.Errorf("ids mismatch: repo=%v state=%x", got.RepoID, got.StateID)
+	if got.CacheID != cacheID || got.StateID != stateID {
+		t.Errorf("ids mismatch: repo=%v state=%x", got.CacheID, got.StateID)
 	}
 	if got.StoreConfig["a"] != "1" || got.StoreConfig["b"] != "2" {
 		t.Errorf("StoreConfig = %v", got.StoreConfig)

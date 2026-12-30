@@ -10,6 +10,7 @@ PLAKAR-PKG-SHOW(1) - General Commands Manual
 \[**-available**]
 \[**-devel**]
 \[**-long**]
+\[**-signers**]
 
 # DESCRIPTION
 
@@ -31,6 +32,10 @@ The options are as follows:
 **-long**
 
 > Show the full package name.
+
+**-signers**
+
+> Show which key signed each installed package.
 
 # FILES
 

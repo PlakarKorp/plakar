@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/PlakarKorp/plakar/exitcodes"
+	ptesting "github.com/PlakarKorp/plakar/testing"
 	"github.com/PlakarKorp/plakar/ui/stdio"
 	"github.com/stretchr/testify/require"
 )
@@ -126,23 +127,42 @@ func TestCheckExitCodeOnIntegrityFailureConstant(t *testing.T) {
 	require.Equal(t, 65, exitcodes.IntegrityFailure)
 }
 
-func TestCheckSnapshotPrefixWithNoMatchIsNoOp(t *testing.T) {
-	// Pin down current behavior: a valid hex prefix that matches no snapshot
-	// neither errors nor changes the exit code — the loop simply has no work
-	// to do.
-	bufOut := bytes.NewBuffer(nil)
-	bufErr := bytes.NewBuffer(nil)
-	repo, snap, ctx := generateSnapshot(t, bufOut, bufErr)
-	defer snap.Close()
+func TestCheckSnapshotWithNoMatchFails(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args func(id string) []string
+	}{
+		{"unknown ID", func(string) []string { return []string{"deadbeef"} }},
+		{"unknown ID with a path", func(string) []string { return []string{"deadbeef:/subdir"} }},
+		{"unknown ID after a known one", func(id string) []string { return []string{id, "deadbeef"} }},
+		{"unknown ID before a known one", func(id string) []string { return []string{"deadbeef", id} }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, snap, ctx := generateSnapshot(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil))
+			defer snap.Close()
 
-	renderer := stdio.New(ctx)
-	renderer.Run()
-	t.Cleanup(func() { renderer.Wait() })
+			renderer := stdio.New(ctx)
+			renderer.Run()
+			t.Cleanup(func() { renderer.Wait() })
+			t.Cleanup(ctx.Close)
+
+			indexId := snap.Header.GetIndexID()
+			cmd := &Check{}
+			require.NoError(t, cmd.Parse(ctx, tc.args(hex.EncodeToString(indexId[:]))))
+			status, err := cmd.Execute(ctx, repo)
+			require.ErrorContains(t, err, "no snapshot matches \"deadbeef")
+			require.Equal(t, exitcodes.Failure, status)
+		})
+	}
+}
+
+func TestCheckAllOnEmptyRepositorySucceeds(t *testing.T) {
+	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
 	t.Cleanup(ctx.Close)
 
 	cmd := &Check{}
-	require.NoError(t, cmd.Parse(ctx, []string{"deadbeef"}))
+	require.NoError(t, cmd.Parse(ctx, nil))
 	status, err := cmd.Execute(ctx, repo)
 	require.NoError(t, err)
-	require.Equal(t, 0, status)
+	require.Equal(t, exitcodes.Success, status)
 }

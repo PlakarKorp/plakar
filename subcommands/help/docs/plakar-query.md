@@ -10,7 +10,7 @@ What follows is a set of command line arguments that many
 plakar(1)
 subcommands provide to filter snapshots.
 
-There are two kind of flags:
+There are two kinds of flags:
 
 matchers
 
@@ -20,7 +20,7 @@ matchers
 filters
 
 > These instead filter the output of the matchers by yielding snapshots
-> matching only certain criterias.
+> matching only certain criteria.
 > If combined, the result is the intersection of the various filters.
 
 If no matcher is given, all the snapshots are implicitly selected,

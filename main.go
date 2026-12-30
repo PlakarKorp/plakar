@@ -28,8 +28,8 @@ import (
 	"github.com/PlakarKorp/plakar/cached"
 	"github.com/PlakarKorp/plakar/cookies"
 	"github.com/PlakarKorp/plakar/exitcodes"
+	"github.com/PlakarKorp/plakar/reporting"
 	"github.com/PlakarKorp/plakar/subcommands"
-	"github.com/PlakarKorp/plakar/task"
 	"github.com/PlakarKorp/plakar/ui"
 	jsonui "github.com/PlakarKorp/plakar/ui/json"
 	"github.com/PlakarKorp/plakar/ui/stdio"
@@ -385,7 +385,6 @@ func entryPoint() int {
 	ctx.Architecture = runtime.GOARCH
 	ctx.Username = userDefault.Username
 	ctx.Hostname = hostnameDefault
-	ctx.CommandLine = strings.Join(os.Args, " ")
 	ctx.MachineID = opt_machineIdDefault
 	ctx.KeyFromFile = secretFromKeyfile
 	ctx.ProcessID = os.Getpid()
@@ -519,26 +518,39 @@ func entryPoint() int {
 	}()
 
 	var status int
+	var report *reporting.Report
 
 	// If we are working on a repo, rebuild the state.
 	if cmd.GetFlags()&subcommands.BeforeRepositoryOpen == 0 && cmd.GetFlags()&subcommands.BeforeRepositoryWithStorage == 0 {
-		status, err = cached.RebuildStateFromStore(ctx, repo.Configuration().RepositoryID, storeConfig, false)
+		status, err = cached.RebuildStateFromStore(ctx, repo.CacheID(), storeConfig, false)
 		if err != nil {
 			err = fmt.Errorf("failed to rebuild state: %w", err)
 		} else {
-			status, err = task.RunCommand(ctx, cmd, repo, "@agentless")
+			status, report, err = runCommand(ctx, cmd, repo)
+
 		}
 	} else {
-		status, err = task.RunCommand(ctx, cmd, repo, "@agentless")
+		status, report, err = runCommand(ctx, cmd, repo)
 	}
 
 	t1 := time.Since(t0)
 
-	if err != nil {
-		if errors.Is(err, context.Canceled) && ctx.Err() != nil {
-			err = context.Cause(ctx)
-		}
+	// An error is a failure even when the command forgot to say so;
+	if err != nil && status == 0 {
+		status = exitcodes.Failure
+	}
 
+	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+		err = context.Cause(ctx)
+	}
+
+	if repo != nil {
+		if err := storeRun(ctx, cmd, repo, t0, report, err); err != nil {
+			logger.Warn("could not store report: %s", err)
+		}
+	}
+
+	if err != nil {
 		logger.Stderr("%s: %s\n", progName(), utils.SanitizeText(err.Error()))
 		if errors.Is(err, cached.ErrWrongVersion) {
 			logger.Stderr("Wait for cached teardown and retry.")
@@ -577,6 +589,41 @@ func entryPoint() int {
 	}
 
 	return status
+}
+
+func runCommand(ctx *appcontext.AppContext, cmd subcommands.Subcommand, repo *repository.Repository) (int, *reporting.Report, error) {
+	if r, ok := cmd.(subcommands.Reporter); ok {
+		return r.ExecuteReport(ctx, repo)
+	}
+
+	status, err := cmd.Execute(ctx, repo)
+	return status, nil, err
+}
+
+// storeRun records what a command did, or why it failed.
+func storeRun(ctx *appcontext.AppContext, cmd subcommands.Subcommand, repo *repository.Repository, start time.Time, report *reporting.Report, runErr error) error {
+	reporter, ok := cmd.(subcommands.Reporter)
+	if !ok || (report == nil && runErr == nil) {
+		return nil
+	}
+	run, ok := reporter.DescribeRun()
+	if !ok {
+		return nil
+	}
+	run.Timestamp = start
+	run.Took = time.Since(start)
+	run.Report = report
+	if runErr != nil {
+		run.Error = utils.SanitizeText(runErr.Error())
+	}
+
+	store, err := reporting.OpenReportDB(ctx.CacheDir)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+
+	return store.StoreRun(repo.CacheID(), &run)
 }
 
 func checkUpdate(ctx *appcontext.AppContext) {

@@ -3,6 +3,7 @@ package mcp
 import (
 	"bytes"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -72,6 +73,26 @@ func TestCreateBackup(t *testing.T) {
 	require.Equal(t, dir, out.Source)
 }
 
+func TestCreateBackupReportsScanErrors(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permission errors cannot be provoked as root")
+	}
+	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
+	defer ctx.Close()
+
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "hello.txt"), []byte("hello backup"), 0644))
+	locked := filepath.Join(dir, "locked")
+	require.NoError(t, os.Mkdir(locked, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(locked, "secret"), []byte("s"), 0o644))
+	require.NoError(t, os.Chmod(locked, 0))
+	t.Cleanup(func() { os.Chmod(locked, 0o755) })
+
+	// an incomplete snapshot must not be reported as a successful backup
+	_, err := createBackup(ctx, repo, createBackupInput{Source: dir})
+	require.ErrorContains(t, err, "errors during backup")
+}
+
 func TestCreateBackupDryRunWritesNothing(t *testing.T) {
 	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
 	defer ctx.Close()
@@ -99,6 +120,47 @@ func TestRemoveSnapshotsRequiresIDs(t *testing.T) {
 	// an ID that matches nothing is an error rather than a silent no-op
 	_, err = removeSnapshots(ctx, repo, removeSnapshotsInput{Snapshots: []string{"ffffffff"}})
 	require.Error(t, err)
+}
+
+// An ID that does not name exactly one snapshot is refused, as "plakar rm"
+// refuses it, instead of selecting every snapshot it is a prefix of.
+func TestRemoveSnapshotsRefusesUnresolvedIDs(t *testing.T) {
+	repo, ctx := ptesting.GenerateRepository(t, bytes.NewBuffer(nil), bytes.NewBuffer(nil), nil)
+	defer ctx.Close()
+
+	// 17 short IDs cannot all start with a different hex digit, so two of
+	// them share their first one.
+	byFirstDigit := make(map[byte]string)
+	var only, shared string
+	for i := 0; shared == ""; i++ {
+		snap := ptesting.GenerateSnapshot(t, repo, mockFiles(fmt.Sprintf("content %d", i)))
+		snap.Close()
+		id := hex.EncodeToString(snap.Header.GetIndexShortID())
+		if only == "" {
+			only = id
+		}
+		if _, ok := byFirstDigit[id[0]]; ok {
+			shared = id[:1]
+		}
+		byFirstDigit[id[0]] = id
+	}
+
+	tests := []struct {
+		name string
+		ids  []string
+	}{
+		{"empty", []string{""}},
+		{"empty beside a valid ID", []string{only, ""}},
+		{"ambiguous prefix", []string{shared}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := removeSnapshots(ctx, repo, removeSnapshotsInput{Snapshots: tt.ids, Apply: true})
+			require.Error(t, err)
+			require.Empty(t, out.Snapshots)
+			require.False(t, out.Applied)
+		})
+	}
 }
 
 func TestRemoveSnapshotsDryRunKeepsSnapshot(t *testing.T) {

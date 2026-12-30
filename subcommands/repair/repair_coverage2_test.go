@@ -27,7 +27,7 @@ import (
 func orphanPackfiles(t *testing.T, repo *repository.Repository) {
 	t.Helper()
 
-	cache, err := repo.AppContext().GetCache().Repository(repo.Configuration().RepositoryID)
+	cache, err := repo.AppContext().GetCache().Repository(repo.CacheID())
 	require.NoError(t, err)
 
 	// Populate the cache with the snapshot's packfile entries while the state

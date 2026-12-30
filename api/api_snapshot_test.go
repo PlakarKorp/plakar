@@ -71,6 +71,18 @@ func TestSnapshot(t *testing.T) {
 		require.Equal(t, map[string]int{"text/plain": 3}, page.ContentTypes)
 	})
 
+	t.Run("vfs search default limit", func(t *testing.T) {
+		// Without a limit, the page holds every match instead of none.
+		w := get(t, mux, "/api/snapshot/vfs/search/"+id+":/subdir?recursive=true&pattern=txt")
+		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
+
+		var page SearchPage
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &page))
+		require.False(t, page.HasNext)
+		require.Len(t, page.Items, 3)
+		require.Equal(t, 3, page.Total)
+	})
+
 	t.Run("vfs search mime filter", func(t *testing.T) {
 		// A single mime filter exercises the Mimes pass-through (not the >20 cap).
 		w := get(t, mux, "/api/snapshot/vfs/search/"+id+":/subdir?recursive=true&mime=text/plain")
@@ -105,9 +117,15 @@ func TestSnapshot(t *testing.T) {
 		require.Equal(t, 4, page.Total)
 		require.Equal(t, map[string]int{"text/plain": 3}, page.ContentTypes)
 
-		// limit<=0 is normalized to 50 (covers that branch).
+		// limit=0 asks for no items, only the totals.
 		w = get(t, mux, "/api/snapshot/vfs/search/"+id+":/subdir?limit=0")
 		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &page))
+		require.Empty(t, page.Items)
+		require.Equal(t, 4, page.Total)
+
+		w = get(t, mux, "/api/snapshot/vfs/search/"+id+":/subdir?limit=-1")
+		require.Equal(t, http.StatusBadRequest, w.Code, "body=%s", w.Body.String())
 	})
 
 	t.Run("vfs search too many mimes", func(t *testing.T) {
@@ -172,15 +190,19 @@ func TestSnapshot(t *testing.T) {
 		require.Greater(t, len(items.Items), 0)
 	})
 
-	t.Run("vfs children limit decrement to zero", func(t *testing.T) {
-		// On a non-root directory, page 0 prepends "..", which decrements limit. With
-		// limit=1 this drives limit to 0 and hits the "replace with child count"
-		// branch in snapshotVFSChildren.
+	t.Run("vfs children limit counts the parent entry", func(t *testing.T) {
+		// On a non-root directory, page 0 prepends "..", which takes one
+		// slot of the page: limit=1 returns ".." alone.
 		w := get(t, mux, "/api/snapshot/vfs/children/"+id+":/subdir?offset=0&limit=1")
 		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
 		var items Items[json.RawMessage]
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &items))
-		require.GreaterOrEqual(t, len(items.Items), 1)
+		require.Len(t, items.Items, 1)
+
+		w = get(t, mux, "/api/snapshot/vfs/children/"+id+":/subdir?offset=0&limit=2")
+		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &items))
+		require.Len(t, items.Items, 2)
 	})
 
 	t.Run("vfs children paging", func(t *testing.T) {
@@ -253,9 +275,9 @@ func TestSnapshot(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
 		require.Contains(t, w.Body.String(), "total")
 
-		// chunks on a missing path returns 200 with empty body (early nil return).
+		// chunks on a missing path -> 404.
 		w = get(t, mux, "/api/snapshot/vfs/chunks/"+id+":/dir/missing.txt")
-		require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
+		require.Equal(t, http.StatusNotFound, w.Code, "body=%s", w.Body.String())
 	})
 
 	t.Run("vfs chunks paging", func(t *testing.T) {

@@ -18,10 +18,8 @@ import (
 // closure (snapshot.Load -> snap.Filesystem) and chroot file serving against
 // a live snapshot vfs.
 //
-// We deliberately never hit "/" because the index (`list`) closure calls
-// cached.RebuildStateFromStore, which spawns/contacts the cached daemon and
-// blocks for a long time in a hermetic test environment (see brief: skip
-// ExecuteHTTP's index path).
+// The open closure refreshes the snapshot list through cached, fakeCached
+// stands in for the daemon.
 func TestHTTPCov80OpenClosureServesSnapshotFile(t *testing.T) {
 	repo, ctx := ptesting.GenerateRepository(t, nil, nil, nil)
 	snap := ptesting.GenerateSnapshot(t, repo, []ptesting.MockFile{
@@ -31,6 +29,8 @@ func TestHTTPCov80OpenClosureServesSnapshotFile(t *testing.T) {
 	id := snap.Header.GetIndexID()
 	snap.Close()
 
+	fakeCached(t, ctx, "")
+
 	addr := freePort(t)
 	type result struct {
 		status int
@@ -38,7 +38,7 @@ func TestHTTPCov80OpenClosureServesSnapshotFile(t *testing.T) {
 	}
 	errCh := make(chan result, 1)
 	go func() {
-		status, err := ExecuteHTTP(ctx, repo, "http://"+addr, locate.NewDefaultLocateOptions(), nil)
+		status, err := ExecuteHTTP(ctx, repo, "http://"+addr, locate.NewDefaultLocateOptions(), nil, "")
 		errCh <- result{status, err}
 	}()
 
@@ -69,9 +69,7 @@ func TestHTTPCov80OpenClosureServesSnapshotFile(t *testing.T) {
 		break
 	}
 	require.True(t, reached, "server never became reachable")
-	if body != "" {
-		require.Contains(t, body, "served-from-snapshot")
-	}
+	require.Contains(t, body, "served-from-snapshot")
 
 	// Graceful shutdown.
 	ctx.GetInner().Cancel(nil)
@@ -100,7 +98,7 @@ func TestHTTPCov80OpenClosureBadHexID(t *testing.T) {
 	}
 	errCh := make(chan result, 1)
 	go func() {
-		status, err := ExecuteHTTP(ctx, repo, "http://"+addr, locate.NewDefaultLocateOptions(), nil)
+		status, err := ExecuteHTTP(ctx, repo, "http://"+addr, locate.NewDefaultLocateOptions(), nil, "")
 		errCh <- result{status, err}
 	}()
 

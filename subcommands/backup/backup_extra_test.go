@@ -70,7 +70,7 @@ func TestBackupDryRunProducesNoSnapshot(t *testing.T) {
 	require.NoError(t, cmd.Parse(ctx, []string{"-dry-run", tmpBackupDir}))
 	require.True(t, cmd.DryRun, "DryRun flag should be parsed")
 
-	status, _, _, _ := cmd.DoBackup(ctx, repo)
+	status, _, _ := cmd.ExecuteReport(ctx, repo)
 	require.Equal(t, 0, status)
 
 	// Sanity: the snapshot listing should be empty after a dry run.
@@ -163,6 +163,11 @@ func TestBackupForcedTimestampInFutureRejected(t *testing.T) {
 	_, err, _, _ := runBackup(t, []string{"-force-timestamp", future}, nil)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "future")
+}
+
+func TestBackupForcedTimestampEmptyRejected(t *testing.T) {
+	_, err, _, _ := runBackup(t, []string{"-force-timestamp", ""}, nil)
+	require.ErrorContains(t, err, "empty timestamp")
 }
 
 func TestBackupTagViaFlag(t *testing.T) {

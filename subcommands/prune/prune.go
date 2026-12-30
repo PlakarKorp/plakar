@@ -30,6 +30,7 @@ import (
 	"github.com/PlakarKorp/kloset/repository"
 	"github.com/PlakarKorp/kloset/snapshot"
 	"github.com/PlakarKorp/plakar/appcontext"
+	"github.com/PlakarKorp/plakar/reporting"
 	"github.com/PlakarKorp/plakar/subcommands"
 	"github.com/PlakarKorp/plakar/utils"
 	"github.com/dustin/go-humanize"
@@ -69,6 +70,9 @@ func (cmd *Prune) Parse(ctx *appcontext.AppContext, args []string) error {
 	if err != nil {
 		return err
 	}
+	if len(rest) > 0 {
+		return fmt.Errorf("too many arguments: prune takes no snapshot ID, use plakar rm to remove specific snapshots")
+	}
 
 	if cmd.policyName != "" {
 		configFile := filepath.Join(ctx.ConfigDir, "policies.yml")
@@ -83,7 +87,7 @@ func (cmd *Prune) Parse(ctx *appcontext.AppContext, args []string) error {
 	}
 	mergePolicyOptions(cmd.LocateOptions, cmd.policyOverride)
 
-	if len(rest) == 0 && cmd.LocateOptions.Empty() {
+	if cmd.LocateOptions.Empty() {
 		return fmt.Errorf("no filter specified, not going to prune everything")
 	}
 
@@ -186,9 +190,18 @@ type planEntry struct {
 }
 
 func (cmd *Prune) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
+	status, _, err := cmd.ExecuteReport(ctx, repo)
+	return status, err
+}
+
+func (cmd *Prune) DescribeRun() (reporting.Run, bool) {
+	return reporting.Run{Type: "prune"}, cmd.Apply
+}
+
+func (cmd *Prune) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	_, reasons, err := locate.Match(repo, cmd.LocateOptions)
 	if err != nil {
-		return 1, err
+		return 1, nil, err
 	}
 
 	toDelete := make([]objects.MAC, 0, len(reasons))
@@ -262,11 +275,18 @@ func (cmd *Prune) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 					e.action, e.prefix, r.Rule, r.Bucket, r.Rank, r.Cap)
 			}
 		}
-		return 0, nil
+		return 0, nil, nil
 	}
 
 	if len(toDelete) == 0 {
-		return 0, nil
+		return 0, nil, nil
+	}
+
+	var mx sync.Mutex
+	var rp reporting.PruneReport
+	report := &reporting.Report{
+		Type:  "prune",
+		Prune: &rp,
 	}
 
 	errors := 0
@@ -277,17 +297,23 @@ func (cmd *Prune) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 			defer wg.Done()
 			if err := repo.DeleteSnapshot(snapshotID); err != nil {
 				ctx.GetLogger().Error("%s", err)
+				mx.Lock()
+				rp.Errors++
 				errors++
+				mx.Unlock()
 				return
 			}
 			ctx.GetLogger().Info("prune: removal of %x completed successfully", snapshotID[:4])
+			mx.Lock()
+			rp.SnapshotIDs = append(rp.SnapshotIDs, snapshotID[:])
+			mx.Unlock()
 		}(snap)
 	}
 	wg.Wait()
 
 	if errors != 0 {
-		return 1, fmt.Errorf("failed to remove %d snapshots", errors)
+		return 1, report, fmt.Errorf("failed to remove %d snapshots", errors)
 	}
 
-	return 0, nil
+	return 0, report, nil
 }

@@ -18,10 +18,12 @@ package utils
 
 import (
 	"bufio"
+	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/mail"
 	"os"
@@ -79,13 +81,18 @@ func shouldCheckUpdate(cachedir string) bool {
 		return false
 	}
 
-	file, err := os.Create(cookie)
-	if err != nil {
+	file, _ := os.Create(cookie)
+	if file != nil {
 		file.Close()
 	}
 
 	return true
 }
+
+const (
+	updateCheckTimeout = 10 * time.Second
+	updateFeedMaxSize  = 4 << 20
+)
 
 func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 	if !shouldCheckUpdate(cachedir) {
@@ -99,7 +106,7 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 
 	req.Header.Set("User-Agent", fmt.Sprintf("plakar/%s (%s/%s)", VERSION, runtime.GOOS, runtime.GOARCH))
 
-	client := http.Client{}
+	client := http.Client{Timeout: updateCheckTimeout}
 	res, err := client.Do(req)
 	if err != nil {
 		return
@@ -107,7 +114,7 @@ func CheckUpdate(cachedir string) (update ReleaseUpdateSummary, err error) {
 	defer res.Body.Close()
 
 	var feed []atom.Feed
-	err = xml.NewDecoder(res.Body).Decode(&feed)
+	err = xml.NewDecoder(io.LimitReader(res.Body, updateFeedMaxSize)).Decode(&feed)
 	if err != nil {
 		return
 	}
@@ -202,6 +209,9 @@ func GetPassphraseFromCommand(cmd string) (string, error) {
 		return "", err
 	}
 
+	if lines == 0 {
+		return "", fmt.Errorf("passphrase_cmd returned no output")
+	}
 	if lines != 1 {
 		return "", fmt.Errorf("passphrase_cmd returned too many lines")
 	}
@@ -400,7 +410,7 @@ func ValidateEmail(email string) (string, error) {
 		return "", fmt.Errorf("invalid email address: %w", err)
 	}
 	if mail.Address != email {
-		return "", fmt.Errorf("invalid email address: %w", err)
+		return "", fmt.Errorf("invalid email address: %q", email)
 	}
 	return mail.Address, nil
 }
@@ -412,4 +422,27 @@ func CheckPlaintext(location string, encrypted bool) error {
 	}
 
 	return nil
+}
+
+// IsLoopbackHost reports whether binding host only accepts connections from
+// this machine. An unspecified address (an empty host, 0.0.0.0, ::) accepts
+// from anywhere, and name counts as loopback only if every address it resolves
+// to is loopback
+func IsLoopbackHost(ctx context.Context, host string) bool {
+	if host == "" {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil || len(addrs) == 0 {
+		return false
+	}
+	for _, addr := range addrs {
+		if !addr.IsLoopback() {
+			return false
+		}
+	}
+	return true
 }

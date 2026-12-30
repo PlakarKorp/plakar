@@ -11,13 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LayoutRouteImport } from './routes/_layout'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
-import { Route as LayoutAlertingRouteImport } from './routes/_layout/alerting'
+import { Route as LayoutActivityRouteImport } from './routes/_layout/activity'
 import { Route as LayoutAnalyticsRouteImport } from './routes/_layout/analytics'
 import { Route as LayoutCompareRouteImport } from './routes/_layout/compare'
 import { Route as LayoutLoginRouteImport } from './routes/_layout/login'
 import { Route as LayoutLogoutRouteImport } from './routes/_layout/logout'
 import { Route as LayoutOauth_callbackRouteImport } from './routes/_layout/oauth_callback'
-import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutIntegrationsIndexRouteImport } from './routes/_layout/integrations.index'
 import { Route as LayoutIntegrationsIntegrationIdRouteImport } from './routes/_layout/integrations.$integrationId'
 import { Route as LayoutSnapshotsIndexRouteImport } from './routes/_layout/snapshots.index'
@@ -33,9 +32,9 @@ const LayoutIndexRoute = LayoutIndexRouteImport.update({
   path: '/',
   getParentRoute: () => LayoutRoute,
 } as any)
-const LayoutAlertingRoute = LayoutAlertingRouteImport.update({
-  id: '/alerting',
-  path: '/alerting',
+const LayoutActivityRoute = LayoutActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutAnalyticsRoute = LayoutAnalyticsRouteImport.update({
@@ -61,11 +60,6 @@ const LayoutLogoutRoute = LayoutLogoutRouteImport.update({
 const LayoutOauth_callbackRoute = LayoutOauth_callbackRouteImport.update({
   id: '/oauth_callback',
   path: '/oauth_callback',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutIntegrationsIndexRoute = LayoutIntegrationsIndexRouteImport.update({
@@ -103,13 +97,12 @@ const LayoutSnapshotsSnapshotIdSourceErrorsRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
-  '/alerting': typeof LayoutAlertingRoute
+  '/activity': typeof LayoutActivityRoute
   '/analytics': typeof LayoutAnalyticsRoute
   '/compare': typeof LayoutCompareRoute
   '/login': typeof LayoutLoginRoute
   '/logout': typeof LayoutLogoutRoute
   '/oauth_callback': typeof LayoutOauth_callbackRoute
-  '/settings': typeof LayoutSettingsRoute
   '/integrations/$integrationId': typeof LayoutIntegrationsIntegrationIdRoute
   '/integrations/': typeof LayoutIntegrationsIndexRoute
   '/snapshots/': typeof LayoutSnapshotsIndexRoute
@@ -117,13 +110,12 @@ export interface FileRoutesByFullPath {
   '/snapshots/$snapshotId/$source/errors': typeof LayoutSnapshotsSnapshotIdSourceErrorsRoute
 }
 export interface FileRoutesByTo {
-  '/alerting': typeof LayoutAlertingRoute
+  '/activity': typeof LayoutActivityRoute
   '/analytics': typeof LayoutAnalyticsRoute
   '/compare': typeof LayoutCompareRoute
   '/login': typeof LayoutLoginRoute
   '/logout': typeof LayoutLogoutRoute
   '/oauth_callback': typeof LayoutOauth_callbackRoute
-  '/settings': typeof LayoutSettingsRoute
   '/': typeof LayoutIndexRoute
   '/integrations/$integrationId': typeof LayoutIntegrationsIntegrationIdRoute
   '/integrations': typeof LayoutIntegrationsIndexRoute
@@ -134,13 +126,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_layout': typeof LayoutRouteWithChildren
-  '/_layout/alerting': typeof LayoutAlertingRoute
+  '/_layout/activity': typeof LayoutActivityRoute
   '/_layout/analytics': typeof LayoutAnalyticsRoute
   '/_layout/compare': typeof LayoutCompareRoute
   '/_layout/login': typeof LayoutLoginRoute
   '/_layout/logout': typeof LayoutLogoutRoute
   '/_layout/oauth_callback': typeof LayoutOauth_callbackRoute
-  '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/': typeof LayoutIndexRoute
   '/_layout/integrations/$integrationId': typeof LayoutIntegrationsIntegrationIdRoute
   '/_layout/integrations/': typeof LayoutIntegrationsIndexRoute
@@ -152,13 +143,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/alerting'
+    | '/activity'
     | '/analytics'
     | '/compare'
     | '/login'
     | '/logout'
     | '/oauth_callback'
-    | '/settings'
     | '/integrations/$integrationId'
     | '/integrations/'
     | '/snapshots/'
@@ -166,13 +156,12 @@ export interface FileRouteTypes {
     | '/snapshots/$snapshotId/$source/errors'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/alerting'
+    | '/activity'
     | '/analytics'
     | '/compare'
     | '/login'
     | '/logout'
     | '/oauth_callback'
-    | '/settings'
     | '/'
     | '/integrations/$integrationId'
     | '/integrations'
@@ -182,13 +171,12 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_layout'
-    | '/_layout/alerting'
+    | '/_layout/activity'
     | '/_layout/analytics'
     | '/_layout/compare'
     | '/_layout/login'
     | '/_layout/logout'
     | '/_layout/oauth_callback'
-    | '/_layout/settings'
     | '/_layout/'
     | '/_layout/integrations/$integrationId'
     | '/_layout/integrations/'
@@ -217,11 +205,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutIndexRouteImport
       parentRoute: typeof LayoutRoute
     }
-    '/_layout/alerting': {
-      id: '/_layout/alerting'
-      path: '/alerting'
-      fullPath: '/alerting'
-      preLoaderRoute: typeof LayoutAlertingRouteImport
+    '/_layout/activity': {
+      id: '/_layout/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof LayoutActivityRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/analytics': {
@@ -257,13 +245,6 @@ declare module '@tanstack/react-router' {
       path: '/oauth_callback'
       fullPath: '/oauth_callback'
       preLoaderRoute: typeof LayoutOauth_callbackRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/settings': {
-      id: '/_layout/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof LayoutSettingsRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/integrations/': {
@@ -305,13 +286,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface LayoutRouteChildren {
-  LayoutAlertingRoute: typeof LayoutAlertingRoute
+  LayoutActivityRoute: typeof LayoutActivityRoute
   LayoutAnalyticsRoute: typeof LayoutAnalyticsRoute
   LayoutCompareRoute: typeof LayoutCompareRoute
   LayoutLoginRoute: typeof LayoutLoginRoute
   LayoutLogoutRoute: typeof LayoutLogoutRoute
   LayoutOauth_callbackRoute: typeof LayoutOauth_callbackRoute
-  LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
   LayoutIntegrationsIntegrationIdRoute: typeof LayoutIntegrationsIntegrationIdRoute
   LayoutIntegrationsIndexRoute: typeof LayoutIntegrationsIndexRoute
@@ -321,13 +301,12 @@ interface LayoutRouteChildren {
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
-  LayoutAlertingRoute: LayoutAlertingRoute,
+  LayoutActivityRoute: LayoutActivityRoute,
   LayoutAnalyticsRoute: LayoutAnalyticsRoute,
   LayoutCompareRoute: LayoutCompareRoute,
   LayoutLoginRoute: LayoutLoginRoute,
   LayoutLogoutRoute: LayoutLogoutRoute,
   LayoutOauth_callbackRoute: LayoutOauth_callbackRoute,
-  LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutIndexRoute: LayoutIndexRoute,
   LayoutIntegrationsIntegrationIdRoute: LayoutIntegrationsIntegrationIdRoute,
   LayoutIntegrationsIndexRoute: LayoutIntegrationsIndexRoute,

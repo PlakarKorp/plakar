@@ -36,7 +36,7 @@ The subcommands are as follows:
 
 **check** *name*
 
-> Check wether the importer for the source identified by
+> Check whether the importer for the source identified by
 > *name*
 > is properly configured.
 

@@ -91,7 +91,10 @@ func (cmd *DiagSnapshot) Execute(ctx *appcontext.AppContext, repo *repository.Re
 	fmt.Fprintf(ctx.Stdout, " - GOMAXPROCS: %s\n", utils.SanitizeText(header.GetContext("GOMAXPROCS")))
 	fmt.Fprintf(ctx.Stdout, " - ProcessID: %s\n", utils.SanitizeText(header.GetContext("ProcessID")))
 	fmt.Fprintf(ctx.Stdout, " - Client: %s\n", utils.SanitizeText(header.GetContext("Client")))
-	fmt.Fprintf(ctx.Stdout, " - CommandLine: %s\n", utils.SanitizeText(header.GetContext("CommandLine")))
+	commandLine := utils.SanitizeText(header.GetContext("CommandLine"))
+	if len(commandLine) > 0 {
+		fmt.Fprintf(ctx.Stdout, " - CommandLine: %s\n", commandLine)
+	}
 
 	fmt.Fprintln(ctx.Stdout, "Summary:")
 	fmt.Fprintf(ctx.Stdout, " - Directories: %d\n", header.GetSource(0).Summary.Directory.Directories+header.GetSource(0).Summary.Below.Directories)
