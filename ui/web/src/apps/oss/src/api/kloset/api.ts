@@ -23,9 +23,17 @@ import {
   getSnapshotsListFn,
   ReaderSignUrlSchema,
 } from "@plakar-ui/common/api/kloset";
-import { getPaginationParams } from "@plakar-ui/common/api/pagination";
+import {
+  getPaginationParams,
+  PaginationParams,
+} from "@plakar-ui/common/api/pagination";
 
-import { RepositoryAnalyticsSchema, RepositoryFacetsSchema } from "./schema";
+import {
+  RepositoryAnalyticsSchema,
+  RepositoryFacetsSchema,
+  RepositoryRunsSchema,
+  RunTypeId,
+} from "./schema";
 
 import { CallApi, PLAKAR_URL } from "~/api/http";
 
@@ -91,6 +99,36 @@ export async function getRepositoryAnalytics({ days }: { days: number }) {
     );
   }
   return RepositoryAnalyticsSchema.parse(data);
+}
+
+export type GetRepositoryRunsParams = {
+  type?: RunTypeId;
+  problems: boolean;
+  pagination: PaginationParams;
+};
+
+export async function getRepositoryRuns({
+  type,
+  problems,
+  pagination,
+}: GetRepositoryRunsParams) {
+  const qs = new URLSearchParams({
+    ...getPaginationParams(pagination),
+    type: type ?? "",
+    problems: String(problems),
+  });
+  const url = `/api/repository/runs?${qs}`;
+  const res = await CallApi(url);
+  let data;
+
+  try {
+    data = await res.json();
+  } catch {
+    throw new Error(
+      `the API endpoint ${url} returned HTTP/${res.status} with an invalid JSON payload`
+    );
+  }
+  return RepositoryRunsSchema.parse(data);
 }
 
 export async function getRepositoryLocatePathname(

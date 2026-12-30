@@ -4,6 +4,4 @@ export const accountKeys = {
   notifications: () => [...accountKeys.all(), "notifications"] as const,
   notificationsList: (repository: string, status?: string) =>
     [...accountKeys.notifications(), repository, status] as const,
-  servicesAlerting: () =>
-    [...accountKeys.all(), "services", "alerting"] as const,
 };

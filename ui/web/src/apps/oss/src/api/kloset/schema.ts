@@ -72,3 +72,47 @@ export const RepositoryAnalyticsSchema = z.object({
 export type RepositoryAnalytics = z.infer<
   typeof RepositoryAnalyticsSchema
 >["item"];
+
+export const RUN_TYPES = [
+  { id: "backup", name: "Backup" },
+  { id: "check", name: "Check" },
+  { id: "restore", name: "Restore" },
+  { id: "sync", name: "Sync" },
+  { id: "rm", name: "Remove" },
+  { id: "prune", name: "Prune" },
+] as const;
+
+export const RunTypeSchema = z.enum(RUN_TYPES.map(({ id }) => id));
+
+export type RunTypeId = z.infer<typeof RunTypeSchema>;
+
+const RunSchema = z.object({
+  id: z.number(),
+  type: RunTypeSchema,
+  status: z.enum(["ok", "warning", "failed"]),
+  timestamp: z.string().transform(Date),
+  took: z.number().transform(Duration),
+  target: z.string(),
+  error: z.string(),
+  errors: z.number(),
+  // The first ones only, out of snapshots_total.
+  snapshots: z.array(z.object({ id: z.string(), exists: z.boolean() })),
+  snapshots_total: z.number(),
+  backup: z
+    .object({
+      origin: z.string(),
+      root: z.string(),
+      files: z.number(),
+      directories: z.number(),
+      size: z.number().transform(Size),
+      written: z.number().transform(Size),
+    })
+    .nullable(),
+});
+
+export type Run = z.infer<typeof RunSchema>;
+
+export const RepositoryRunsSchema = z.object({
+  total: z.number(),
+  items: z.array(RunSchema),
+});

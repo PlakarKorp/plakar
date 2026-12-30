@@ -6,7 +6,6 @@ import {
 
 import {
   AccountMeSchema,
-  AccountServicesAlertingSchema,
   NotificationsListSchema,
   NotificationKnownStatus,
 } from "./schema";
@@ -90,55 +89,4 @@ export async function setNotificationStatus({
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ notification_ids: notificationIds, status }),
   });
-}
-
-export async function getAccountServicesAlerting() {
-  const url = `/api/proxy/v1/account/services/alerting`;
-  const res = await catchify(() => CallApi(url), APIResponseUnauthorizedError);
-
-  if (res.error) {
-    return { __type: "unauthenticated" } as const;
-  }
-
-  let data;
-  try {
-    data = await res.data.json();
-  } catch {
-    throw new Error(
-      `the API endpoint ${url} returned HTTP/${res.data.status} with an invalid JSON payload`
-    );
-  }
-  return {
-    __type: "ok",
-    configuration: AccountServicesAlertingSchema.parse(data),
-  } as const;
-}
-
-export type SetAccountServicesAlertingParams = {
-  enabled: boolean;
-  email_report: boolean;
-};
-
-export async function setAccountServicesAlerting({
-  enabled,
-  email_report,
-}: SetAccountServicesAlertingParams) {
-  const url = `/api/proxy/v1/account/services/alerting`;
-
-  const res = await CallApi(url, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ enabled, email_report }),
-  });
-
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    throw new Error(
-      `the API endpoint ${url} returned HTTP/${res.status} with an invalid JSON payload`
-    );
-  }
-
-  return AccountServicesAlertingSchema.parse(data);
 }
