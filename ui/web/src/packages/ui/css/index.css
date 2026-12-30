@@ -173,6 +173,12 @@ Supported variables:
   /* Charts */
   --background-color-chart-muted: oklch(0.66 0.02 257);
   --background-color-chart-secondary: var(--blue-brand-300);
+  /* Series, in an order color blind readers tell apart */
+  --background-color-chart-1: #257de0;
+  --background-color-chart-2: #f47230;
+  --background-color-chart-3: #00b894;
+  --background-color-chart-4: #f2a600;
+  --background-color-chart-5: #ee7fac;
 
   /* Retention tiers, one hue step per tier from the finest to the coarsest */
   --background-color-tier-minute: oklch(0.6 0.2 5);
@@ -350,6 +356,12 @@ Supported variables:
   /* Charts */
   --background-color-chart-muted: oklch(0.5 0.02 278);
   --background-color-chart-secondary: var(--blue-brand-300);
+  /* Series, in an order color blind readers tell apart */
+  --background-color-chart-1: #338ced;
+  --background-color-chart-2: #e76624;
+  --background-color-chart-3: #00a888;
+  --background-color-chart-4: #d28e05;
+  --background-color-chart-5: #e24d8b;
 
   /* Retention tiers, one hue step per tier from the finest to the coarsest */
   --background-color-tier-minute: oklch(0.72 0.17 5);
