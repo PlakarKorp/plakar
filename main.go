@@ -540,8 +540,8 @@ func entryPoint() int {
 		status = exitcodes.Failure
 	}
 
-	if report != nil {
-		if err := storeReport(ctx, report); err != nil {
+	if report != nil && repo != nil {
+		if err := storeReport(ctx, repo, report); err != nil {
 			logger.Warn("could not store report: %s", err)
 		}
 	}
@@ -600,14 +600,14 @@ func runCommand(ctx *appcontext.AppContext, cmd subcommands.Subcommand, repo *re
 	return status, nil, err
 }
 
-func storeReport(ctx *appcontext.AppContext, report *reporting.Report) error {
+func storeReport(ctx *appcontext.AppContext, repo *repository.Repository, report *reporting.Report) error {
 	store, err := reporting.OpenReportDB(ctx.CacheDir)
 	if err != nil {
 		return err
 	}
 	defer store.Close()
 
-	return store.StoreReport(report)
+	return store.StoreReport(repo.CacheID(), report)
 }
 
 func checkUpdate(ctx *appcontext.AppContext) {

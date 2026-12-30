@@ -1,12 +1,23 @@
 package reporting
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"strings"
 	"time"
 
 	"github.com/PlakarKorp/kloset/caching/sqlite"
+	"github.com/google/uuid"
+)
+
+const (
+	// Reports that could not be sent for that long never will be.
+	sendPeriod = 30 * 24 * time.Hour
+
+	// Backup reports outlive the others: they are the history of the store.
+	backupPeriod = 400 * 24 * time.Hour
 )
 
 var schema = []string{
@@ -25,11 +36,20 @@ var schema = []string{
 		ON reports(timestamp);`,
 }
 
+const storeIndex = `CREATE INDEX IF NOT EXISTS reports_bystore
+	ON reports(store, type, timestamp);`
+
 type DBReport struct {
 	id        uint64
 	Payload   []byte
 	Timestamp time.Time
 	Type      string
+}
+
+// RecordedReport is a report read back, with the time it was recorded.
+type RecordedReport struct {
+	Report
+	Timestamp time.Time
 }
 
 type Store struct {
@@ -47,17 +67,50 @@ func OpenReportDB(path string) (*Store, error) {
 		return nil, fmt.Errorf("failed to open report db: %w", err)
 	}
 
+	if err := addStoreColumn(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("failed to upgrade report db: %w", err)
+	}
+	if _, err := db.Exec(storeIndex); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("failed to upgrade report db: %w", err)
+	}
+
 	return &Store{db}, nil
 }
 
-func (s *Store) StoreReport(report *Report) error {
+// addStoreColumn upgrades the databases created before reports were tied to a
+// store. The store stays out of the payload, which is sent to plakar.io.
+func addStoreColumn(db *sqlite.SQLiteCache) error {
+	exists, err := hasStoreColumn(db)
+	if err != nil || exists {
+		return err
+	}
+
+	if _, err := db.Exec("ALTER TABLE reports ADD COLUMN store TEXT NOT NULL DEFAULT '';"); err != nil {
+		// Another process may have just added it.
+		if exists, _ := hasStoreColumn(db); !exists {
+			return err
+		}
+	}
+	return nil
+}
+
+func hasStoreColumn(db *sqlite.SQLiteCache) (bool, error) {
+	var n int
+	err := db.QueryRow("SELECT COUNT(*) FROM pragma_table_info('reports') WHERE name = 'store';").Scan(&n)
+	return n > 0, err
+}
+
+// StoreReport records a report on the store that has the given cache ID.
+func (s *Store) StoreReport(storeID uuid.UUID, report *Report) error {
 	payload, err := json.Marshal(report)
 	if err != nil {
 		return fmt.Errorf("failed to encode payload: %w", err)
 	}
 
-	query := "INSERT INTO reports(payload, timestamp, type) VALUES (?, ?, ?);"
-	_, err = s.db.Exec(query, s.db.Encode(payload), time.Now().UnixMilli(), report.Type)
+	query := "INSERT INTO reports(payload, timestamp, type, store) VALUES (?, ?, ?, ?);"
+	_, err = s.db.Exec(query, s.db.Encode(payload), time.Now().UnixMilli(), report.Type, storeID.String())
 	if err != nil {
 		return fmt.Errorf("failed to insert report: %w", err)
 	}
@@ -67,8 +120,8 @@ func (s *Store) StoreReport(report *Report) error {
 
 func (s *Store) GetUnsentReports(batchSize int) ([]*DBReport, error) {
 	// Get oldest first
-	query := "SELECT id, payload, timestamp, type FROM reports WHERE sent = 0 ORDER BY id ASC LIMIT ?;"
-	rows, err := s.db.Query(query, batchSize)
+	query := "SELECT id, payload, timestamp, type FROM reports WHERE sent = 0 AND timestamp >= ? ORDER BY id ASC LIMIT ?;"
+	rows, err := s.db.Query(query, time.Now().Add(-sendPeriod).UnixMilli(), batchSize)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query db: %w", err)
 	}
@@ -120,9 +173,76 @@ func (s *Store) markAsSent(reports []*DBReport) error {
 	return nil
 }
 
-func (s *Store) DeleteOlderThan(t time.Time) error {
-	if _, err := s.db.Exec("DELETE FROM reports WHERE timestamp < ?", t.UnixMilli()); err != nil {
-		return fmt.Errorf("failed to delete reports %w", err)
+// Reports iterates over the reports of the given type on a store, newest first.
+// The database must not be used until the iteration is over.
+func (s *Store) Reports(storeID uuid.UUID, reportType string) iter.Seq2[*RecordedReport, error] {
+	return func(yield func(*RecordedReport, error) bool) {
+		query := "SELECT payload, timestamp FROM reports WHERE store = ? AND type = ? ORDER BY timestamp DESC;"
+		rows, err := s.db.Query(query, storeID.String(), reportType)
+		if err != nil {
+			yield(nil, fmt.Errorf("failed to query db: %w", err))
+			return
+		}
+		defer rows.Close()
+
+		for rows.Next() {
+			var raw []byte
+			var timestamp int64
+			if err := rows.Scan(&raw, &timestamp); err != nil {
+				yield(nil, fmt.Errorf("failed to iterate over query: %w", err))
+				return
+			}
+
+			payload, err := s.db.Decode(raw)
+			if err != nil {
+				yield(nil, fmt.Errorf("failed to decode report: %w", err))
+				return
+			}
+
+			report := &RecordedReport{Timestamp: time.UnixMilli(timestamp)}
+			if err := json.Unmarshal(payload, &report.Report); err != nil {
+				yield(nil, fmt.Errorf("failed to decode report: %w", err))
+				return
+			}
+			if !yield(report, nil) {
+				return
+			}
+		}
+
+		if err := rows.Err(); err != nil {
+			yield(nil, fmt.Errorf("failed to iterate fully over query: %w", err))
+		}
+	}
+}
+
+// FirstReport returns when the oldest report on a store was recorded, or the
+// zero time if there is none.
+func (s *Store) FirstReport(storeID uuid.UUID) (time.Time, error) {
+	var timestamp sql.NullInt64
+	query := "SELECT MIN(timestamp) FROM reports WHERE store = ?;"
+	if err := s.db.QueryRow(query, storeID.String()).Scan(&timestamp); err != nil {
+		return time.Time{}, fmt.Errorf("failed to query db: %w", err)
+	}
+	if !timestamp.Valid {
+		return time.Time{}, nil
+	}
+	return time.UnixMilli(timestamp.Int64), nil
+}
+
+// DeleteExpired removes the reports that are of no use anymore at now. The last
+// check and the last restore of each store never expire.
+func (s *Store) DeleteExpired(now time.Time) error {
+	query := `DELETE FROM reports
+		WHERE timestamp < ?
+		AND NOT (type = 'backup' AND timestamp >= ?)
+		AND id NOT IN (
+			SELECT MAX(id) FROM reports
+			WHERE type IN ('check', 'restore') AND store != ''
+			GROUP BY store, type
+		);`
+	_, err := s.db.Exec(query, now.Add(-sendPeriod).UnixMilli(), now.Add(-backupPeriod).UnixMilli())
+	if err != nil {
+		return fmt.Errorf("failed to delete reports: %w", err)
 	}
 
 	return nil
