@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"testing"
+	"time"
 
 	_ "github.com/PlakarKorp/integrations/fs/importer"
 
@@ -87,6 +88,8 @@ type testingOptions struct {
 	name string
 	tags []string
 	gen  func(chan<- *connectors.Record)
+
+	timestamp time.Time
 }
 
 func newTestingOptions() *testingOptions {
@@ -106,6 +109,12 @@ func WithName(name string) TestingOptions {
 func WithTags(tags []string) TestingOptions {
 	return func(o *testingOptions) {
 		o.tags = tags
+	}
+}
+
+func WithTimestamp(timestamp time.Time) TestingOptions {
+	return func(o *testingOptions) {
+		o.timestamp = timestamp
 	}
 }
 
@@ -148,6 +157,8 @@ func GenerateSnapshot(t *testing.T, repo *repository.Repository, files []MockFil
 	builder, err := snapshot.Create(repo, repository.DefaultType, "", objects.NilMac, &snapshot.BuilderOptions{
 		Name: o.name,
 		Tags: o.tags,
+
+		ForcedTimestamp: o.timestamp,
 	})
 	require.NoError(t, err)
 	require.NotNil(t, builder)
