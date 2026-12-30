@@ -194,6 +194,10 @@ func (cmd *Prune) Execute(ctx *appcontext.AppContext, repo *repository.Repositor
 	return status, err
 }
 
+func (cmd *Prune) DescribeRun() (reporting.Run, bool) {
+	return reporting.Run{Type: "prune"}, cmd.Apply
+}
+
 func (cmd *Prune) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	_, reasons, err := locate.Match(repo, cmd.LocateOptions)
 	if err != nil {

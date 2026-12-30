@@ -206,6 +206,10 @@ func (cmd *Backup) Execute(ctx *appcontext.AppContext, repo *repository.Reposito
 	return status, err
 }
 
+func (cmd *Backup) DescribeRun() (reporting.Run, bool) {
+	return reporting.Run{Type: "backup", Target: strings.Join(cmd.Sources, " ")}, !cmd.DryRun
+}
+
 func (cmd *Backup) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	emitter := repo.Emitter("import")
 	defer emitter.Close()

@@ -22,8 +22,9 @@ func openTestDB(t *testing.T, dir string) *Store {
 // record stores a report as if it was age old. Its size tells it from others.
 func record(t *testing.T, db *Store, storeID uuid.UUID, reportType string, age time.Duration, size int) {
 	t.Helper()
-	require.NoError(t, db.StoreReport(storeID, &Report{Type: reportType, Backup: &BackupReport{Size: size}}))
-	_, err := db.db.Exec("UPDATE reports SET timestamp = ? WHERE id = (SELECT MAX(id) FROM reports)",
+	_, err := db.storeReport(storeID, &Report{Type: reportType, Backup: &BackupReport{Size: size}})
+	require.NoError(t, err)
+	_, err = db.db.Exec("UPDATE reports SET timestamp = ? WHERE id = (SELECT MAX(id) FROM reports)",
 		time.Now().Add(-age).UnixMilli())
 	require.NoError(t, err)
 }

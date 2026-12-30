@@ -85,6 +85,10 @@ func (cmd *Rm) Execute(ctx *appcontext.AppContext, repo *repository.Repository) 
 	return status, err
 }
 
+func (cmd *Rm) DescribeRun() (reporting.Run, bool) {
+	return reporting.Run{Type: "rm", Target: strings.Join(cmd.LocateOptions.Filters.IDs, " ")}, cmd.Apply
+}
+
 func (cmd *Rm) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	opts := *cmd.LocateOptions
 	if len(opts.Filters.IDs) > 0 {

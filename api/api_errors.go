@@ -7,6 +7,7 @@ import (
 
 var (
 	ErrNumberOutOfRange = errors.New("number out of range")
+	ErrInvalidRunType   = errors.New("invalid run type")
 	ErrMissingField     = errors.New("missing field")
 	ErrInvalidID        = errors.New("invalid ID")
 	ErrInvalidSortKey   = errors.New("invalid sort key")

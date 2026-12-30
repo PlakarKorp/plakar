@@ -124,6 +124,10 @@ func (cmd *Sync) Execute(ctx *appcontext.AppContext, repo *repository.Repository
 	return status, err
 }
 
+func (cmd *Sync) DescribeRun() (reporting.Run, bool) {
+	return reporting.Run{Type: "sync", Target: cmd.Direction + " " + cmd.PeerRepositoryLocation}, true
+}
+
 func (cmd *Sync) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	storeConfig, err := ctx.Config.GetRepository(cmd.PeerRepositoryLocation)
 	if err != nil {
