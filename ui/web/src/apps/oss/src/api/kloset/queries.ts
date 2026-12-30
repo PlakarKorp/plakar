@@ -1,7 +1,12 @@
 import { klosetKeys } from "@plakar-ui/common/api/kloset";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
-import { getRepositoryAnalytics, getRepositoryFacets } from "./api";
+import {
+  getRepositoryAnalytics,
+  getRepositoryFacets,
+  getRepositoryRuns,
+  GetRepositoryRunsParams,
+} from "./api";
 
 export const repositoryFacetsQueryOptions = () =>
   queryOptions({
@@ -18,4 +23,11 @@ export const repositoryAnalyticsQueryOptions = ({ days }: { days: number }) =>
     staleTime: 60 * 1000,
     placeholderData: keepPreviousData,
     queryFn: () => getRepositoryAnalytics({ days }),
+  });
+
+export const repositoryRunsQueryOptions = (params: GetRepositoryRunsParams) =>
+  queryOptions({
+    queryKey: [...klosetKeys.all(), "repository.runs", params],
+    placeholderData: keepPreviousData,
+    queryFn: () => getRepositoryRuns(params),
   });

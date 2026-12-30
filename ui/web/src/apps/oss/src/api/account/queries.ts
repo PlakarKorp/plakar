@@ -1,10 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
-import {
-  getAccountMe,
-  getAccountNotifications,
-  getAccountServicesAlerting,
-} from "./api";
+import { getAccountMe, getAccountNotifications } from "./api";
 import { accountKeys } from "./keys";
 
 export const getAccountMeQueryOptions = () =>
@@ -51,10 +47,4 @@ export const listAccountNotificationsQueryOptions = ({
       }
       return { page: lastPage.page + 1, perPage: lastPage.perPage };
     },
-  });
-
-export const getAccountServicesAlertingQueryOptions = () =>
-  queryOptions({
-    queryKey: accountKeys.servicesAlerting(),
-    queryFn: getAccountServicesAlerting,
   });

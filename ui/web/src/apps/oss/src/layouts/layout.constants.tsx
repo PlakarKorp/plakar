@@ -25,9 +25,9 @@ export const NAV_ITEMS: NavListItemProps[] = [
     icon: "not-equal",
   },
   {
-    label: "Alerting",
+    label: "Activity",
     href: {
-      to: "/alerting",
+      to: "/activity",
     },
     icon: "list-check",
   },
@@ -59,12 +59,6 @@ export const SUB_NAV_ITEMS: NavListItemProps[] = [
     label: "Logout",
     href: {
       to: "/logout",
-    },
-  },
-  {
-    label: "Settings",
-    href: {
-      to: "/settings",
     },
   },
 ];
