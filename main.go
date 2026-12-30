@@ -540,17 +540,17 @@ func entryPoint() int {
 		status = exitcodes.Failure
 	}
 
-	if report != nil && repo != nil {
-		if err := storeReport(ctx, repo, report); err != nil {
+	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+		err = context.Cause(ctx)
+	}
+
+	if repo != nil {
+		if err := storeRun(ctx, cmd, repo, t0, report, err); err != nil {
 			logger.Warn("could not store report: %s", err)
 		}
 	}
 
 	if err != nil {
-		if errors.Is(err, context.Canceled) && ctx.Err() != nil {
-			err = context.Cause(ctx)
-		}
-
 		logger.Stderr("%s: %s\n", progName(), utils.SanitizeText(err.Error()))
 		if errors.Is(err, cached.ErrWrongVersion) {
 			logger.Stderr("Wait for cached teardown and retry.")
@@ -600,14 +600,30 @@ func runCommand(ctx *appcontext.AppContext, cmd subcommands.Subcommand, repo *re
 	return status, nil, err
 }
 
-func storeReport(ctx *appcontext.AppContext, repo *repository.Repository, report *reporting.Report) error {
+// storeRun records what a command did, or why it failed.
+func storeRun(ctx *appcontext.AppContext, cmd subcommands.Subcommand, repo *repository.Repository, start time.Time, report *reporting.Report, runErr error) error {
+	reporter, ok := cmd.(subcommands.Reporter)
+	if !ok || (report == nil && runErr == nil) {
+		return nil
+	}
+	run, ok := reporter.DescribeRun()
+	if !ok {
+		return nil
+	}
+	run.Timestamp = start
+	run.Took = time.Since(start)
+	run.Report = report
+	if runErr != nil {
+		run.Error = utils.SanitizeText(runErr.Error())
+	}
+
 	store, err := reporting.OpenReportDB(ctx.CacheDir)
 	if err != nil {
 		return err
 	}
 	defer store.Close()
 
-	return store.StoreReport(repo.CacheID(), report)
+	return store.StoreRun(repo.CacheID(), &run)
 }
 
 func checkUpdate(ctx *appcontext.AppContext) {

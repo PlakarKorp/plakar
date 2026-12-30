@@ -126,7 +126,7 @@ func TestRepositoryAnalyticsActivity(t *testing.T) {
 		require.NoError(t, err)
 		defer db.Close()
 		for _, report := range reports {
-			require.NoError(t, db.StoreReport(storeID, report))
+			require.NoError(t, db.StoreRun(storeID, &reporting.Run{Type: report.Type, Report: report}))
 		}
 	}
 	backup := func(root string, written int64) *reporting.Report {
