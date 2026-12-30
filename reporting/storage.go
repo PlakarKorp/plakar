@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"slices"
 	"strings"
 	"time"
 
@@ -60,7 +61,7 @@ func OpenReportDB(path string) (*Store, error) {
 	db, err := sqlite.New(path, "reports.db", &sqlite.Options{
 		DeleteOnClose: false,
 		Compressed:    true,
-		Schema:        schema,
+		Schema:        slices.Concat(schema, runsSchema),
 	})
 
 	if err != nil {
@@ -102,20 +103,24 @@ func hasStoreColumn(db *sqlite.SQLiteCache) (bool, error) {
 	return n > 0, err
 }
 
-// StoreReport records a report on the store that has the given cache ID.
-func (s *Store) StoreReport(storeID uuid.UUID, report *Report) error {
+// storeReport records a report and returns its row.
+func (s *Store) storeReport(storeID uuid.UUID, report *Report) (int64, error) {
 	payload, err := json.Marshal(report)
 	if err != nil {
-		return fmt.Errorf("failed to encode payload: %w", err)
+		return 0, fmt.Errorf("failed to encode payload: %w", err)
 	}
 
 	query := "INSERT INTO reports(payload, timestamp, type, store) VALUES (?, ?, ?, ?);"
-	_, err = s.db.Exec(query, s.db.Encode(payload), time.Now().UnixMilli(), report.Type, storeID.String())
+	res, err := s.db.Exec(query, s.db.Encode(payload), time.Now().UnixMilli(), report.Type, storeID.String())
 	if err != nil {
-		return fmt.Errorf("failed to insert report: %w", err)
+		return 0, fmt.Errorf("failed to insert report: %w", err)
 	}
 
-	return nil
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("failed to insert report: %w", err)
+	}
+	return id, nil
 }
 
 func (s *Store) GetUnsentReports(batchSize int) ([]*DBReport, error) {
@@ -229,8 +234,8 @@ func (s *Store) FirstReport(storeID uuid.UUID) (time.Time, error) {
 	return time.UnixMilli(timestamp.Int64), nil
 }
 
-// DeleteExpired removes the reports that are of no use anymore at now. The last
-// check and the last restore of each store never expire.
+// DeleteExpired removes the reports and runs that are of no use anymore at now.
+// The last check and the last restore of each store never expire.
 func (s *Store) DeleteExpired(now time.Time) error {
 	query := `DELETE FROM reports
 		WHERE timestamp < ?
@@ -245,7 +250,7 @@ func (s *Store) DeleteExpired(now time.Time) error {
 		return fmt.Errorf("failed to delete reports: %w", err)
 	}
 
-	return nil
+	return s.deleteExpiredRuns(now)
 }
 
 func (s *Store) Close() error {

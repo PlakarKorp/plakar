@@ -109,6 +109,10 @@ func (cmd *Restore) Execute(ctx *appcontext.AppContext, repo *repository.Reposit
 	return status, err
 }
 
+func (cmd *Restore) DescribeRun() (reporting.Run, bool) {
+	return reporting.Run{Type: "restore", Target: cmd.Target}, true
+}
+
 func (cmd *Restore) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
 	var snapshots []string
 	if len(cmd.Snapshots) == 0 {

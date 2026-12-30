@@ -47,6 +47,10 @@ type Subcommand interface {
 // Reporter is implemented by commands that produce a report.
 type Reporter interface {
 	ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error)
+
+	// DescribeRun tells the type and the target of the run, and false when
+	// the command only previews what it would do.
+	DescribeRun() (reporting.Run, bool)
 }
 
 type SubcommandBase struct {

@@ -19,6 +19,7 @@ package check
 import (
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/PlakarKorp/kloset/locate"
@@ -76,6 +77,10 @@ func (cmd *Check) Parse(ctx *appcontext.AppContext, args []string) error {
 func (cmd *Check) Execute(ctx *appcontext.AppContext, repo *repository.Repository) (int, error) {
 	status, _, err := cmd.ExecuteReport(ctx, repo)
 	return status, err
+}
+
+func (cmd *Check) DescribeRun() (reporting.Run, bool) {
+	return reporting.Run{Type: "check", Target: strings.Join(cmd.Snapshots, " ")}, true
 }
 
 func (cmd *Check) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Repository) (int, *reporting.Report, error) {
