@@ -25,7 +25,7 @@ import {
 } from "@plakar-ui/common/api/kloset";
 import { getPaginationParams } from "@plakar-ui/common/api/pagination";
 
-import { RepositoryFacetsSchema } from "./schema";
+import { RepositoryAnalyticsSchema, RepositoryFacetsSchema } from "./schema";
 
 import { CallApi, PLAKAR_URL } from "~/api/http";
 
@@ -76,6 +76,21 @@ export async function getRepositoryFacets() {
     );
   }
   return RepositoryFacetsSchema.parse(data);
+}
+
+export async function getRepositoryAnalytics({ days }: { days: number }) {
+  const url = `/api/repository/analytics?days=${days}`;
+  const res = await CallApi(url);
+  let data;
+
+  try {
+    data = await res.json();
+  } catch {
+    throw new Error(
+      `the API endpoint ${url} returned HTTP/${res.status} with an invalid JSON payload`
+    );
+  }
+  return RepositoryAnalyticsSchema.parse(data);
 }
 
 export async function getRepositoryLocatePathname(
