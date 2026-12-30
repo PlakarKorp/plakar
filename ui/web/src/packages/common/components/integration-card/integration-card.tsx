@@ -66,7 +66,7 @@ export function IntegrationCard({
         onPress={onInstall}
         isPending={pending}
         isDisabled={!onInstall || pending || isDisabled}
-        className="shrink-0 self-start"
+        className="shrink-0"
       >
         Install
       </Button>
@@ -79,9 +79,9 @@ export function IntegrationCard({
         isPending={pending}
         isDisabled={!onUpgrade || pending || isDisabled}
         aria-label={`Update ${displayName} to ${latestVersion}`}
-        className="min-w-0 self-start [&>span:last-child]:min-w-0 [&>span:last-child]:truncate"
+        className="min-w-0 [&>span:last-child]:min-w-0 [&>span:last-child]:truncate"
       >
-        Update to {latestVersion}
+        {latestVersion}
       </Button>
     ) : undefined;
 
@@ -129,7 +129,21 @@ export function IntegrationCard({
             {stage !== "stable" && <IntegrationStageTag stage={stage} />}
           </span>
         </span>
-        {!detailHref && primaryAction}
+        {!detailHref && primaryAction && (
+          <div className="flex min-w-0 flex-col items-end gap-1 self-start">
+            {primaryAction}
+            {/* The link has no background: its text lines up with the button. */}
+            {latestVersion && onViewChangelog && (
+              <span className="-mr-1.5">
+                <IntegrationChangelogLink
+                  onPress={() => onViewChangelog(latestVersion)}
+                >
+                  What's new
+                </IntegrationChangelogLink>
+              </span>
+            )}
+          </div>
+        )}
         <IntegrationActionsMenu
           displayName={displayName}
           version={version}
@@ -146,20 +160,8 @@ export function IntegrationCard({
         {description}
       </Typography>
       {/* Cards of a row share its height: the tags stay at the bottom. */}
-      <div
-        className={clsx(
-          "flex flex-wrap items-center justify-between gap-x-2 gap-y-1",
-          !detailHref && "mt-auto"
-        )}
-      >
+      <div className={clsx(!detailHref && "mt-auto")}>
         <IntegrationTypeTags types={types} />
-        {latestVersion && onViewChangelog && (
-          <IntegrationChangelogLink
-            onPress={() => onViewChangelog(latestVersion)}
-          >
-            What's new in {latestVersion}
-          </IntegrationChangelogLink>
-        )}
       </div>
       {detailHref && (
         <div className="mt-auto grid grid-cols-2 gap-2">
