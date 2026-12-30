@@ -240,12 +240,12 @@ func (cmd *Backup) ExecuteReport(ctx *appcontext.AppContext, repo *repository.Re
 	if cmd.Onto != "" {
 		prevSnapID, err := locate.LocateSnapshotByPrefix(repo, cmd.Onto)
 		if err != nil {
-			return 1, err, objects.NilMac, nil
+			return 1, nil, err
 		}
 
 		prevSnap, err = snapshot.Load(repo, prevSnapID)
 		if err != nil {
-			return 1, err, objects.NilMac, nil
+			return 1, nil, err
 		}
 		defer prevSnap.Close()
 
