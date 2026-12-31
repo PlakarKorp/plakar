@@ -114,37 +114,61 @@ func loadFallback(dir string) (*Config, error) {
 	return cfg, nil
 }
 
+// loadIfExists reports whether file exists.
+func loadIfExists(file string, dst any) (bool, error) {
+	err := load(file, dst)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// Load reads the configuration in dir. A missing file counts as empty.
 func Load(dir string) (*Config, error) {
 	sources := sourcesConfig{}
 	destinations := destinationsConfig{}
 	stores := storesConfig{}
 
-	err := load(filepath.Join(dir, "sources.yml"), &sources)
+	hasSources, err := loadIfExists(filepath.Join(dir, "sources.yml"), &sources)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return loadFallback(dir)
-		}
 		return nil, err
 	}
 
-	err = load(filepath.Join(dir, "destinations.yml"), &destinations)
+	hasDestinations, err := loadIfExists(filepath.Join(dir, "destinations.yml"), &destinations)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return loadFallback(dir)
-		}
 		return nil, err
 	}
 
-	err = load(filepath.Join(dir, "stores.yml"), &stores)
-	if err != nil && os.IsNotExist(err) {
+	hasStores, err := loadIfExists(filepath.Join(dir, "stores.yml"), &stores)
+	if err == nil && !hasStores {
 		// try to load former file
-		err = load(filepath.Join(dir, "klosets.yml"), &stores)
+		hasStores, err = loadIfExists(filepath.Join(dir, "klosets.yml"), &stores)
 	}
 	if err != nil {
-		if os.IsNotExist(err) {
-			return loadFallback(dir)
-		}
 		return nil, err
+	}
+
+	if !hasSources && !hasDestinations && !hasStores {
+		return loadFallback(dir)
+	}
+
+	if !hasSources || !hasDestinations || !hasStores {
+		// An interrupted loadFallback leaves the rest in the old file.
+		oldpath := filepath.Join(dir, "plakar.yml")
+		old, err := LoadOldConfigIfExists(oldpath)
+		if err != nil {
+			return nil, fmt.Errorf("error reading file %s: %w", oldpath, err)
+		}
+		if !hasSources {
+			sources.Sources = old.Sources
+		}
+		if !hasDestinations {
+			destinations.Destinations = old.Destinations
+		}
+		if !hasStores {
+			stores.Stores = old.Repositories
+			stores.Default = old.DefaultRepository
+		}
 	}
 
 	cfg := NewConfig()
