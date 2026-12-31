@@ -32,9 +32,8 @@ func LoadOldConfigIfExists(configFile string) (*Config, error) {
 	}
 
 	cfg.DefaultRepository = old.DefaultRepository
-	cfg.Repositories = old.Repositories
-	cfg.Sources = old.Remotes
-	cfg.Destinations = make(map[string]DestinationConfig)
+	maps.Copy(cfg.Repositories, old.Repositories)
+	maps.Copy(cfg.Sources, old.Remotes)
 	for key, val := range cfg.Sources {
 		res := make(map[string]string)
 		maps.Copy(res, val)

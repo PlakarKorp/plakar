@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 
@@ -147,9 +148,9 @@ func Load(dir string) (*Config, error) {
 	}
 
 	cfg := NewConfig()
-	cfg.Sources = sources.Sources
-	cfg.Destinations = destinations.Destinations
-	cfg.Repositories = stores.Stores
+	maps.Copy(cfg.Sources, sources.Sources)
+	maps.Copy(cfg.Destinations, destinations.Destinations)
+	maps.Copy(cfg.Repositories, stores.Stores)
 	cfg.DefaultRepository = stores.Default
 
 	return cfg, nil
