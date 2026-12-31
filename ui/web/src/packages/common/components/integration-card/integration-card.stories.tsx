@@ -79,6 +79,14 @@ export const UpToDate: Story = {
   },
 };
 
+export const WithChangelog: Story = {
+  args: {
+    ...UpdateAvailable.args,
+    detailHref: undefined,
+    onViewChangelog: fn(),
+  },
+};
+
 export const WithQuickActions: Story = {
   args: {
     ...UpToDate.args,

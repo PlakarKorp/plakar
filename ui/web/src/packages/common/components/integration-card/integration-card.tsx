@@ -1,4 +1,5 @@
 import { Button, Icon, Link, Typography } from "@plakar-ui/ui/components";
+import clsx from "clsx";
 import { ReactNode } from "react";
 import { LinkProps } from "react-aria-components";
 
@@ -12,7 +13,11 @@ import {
 } from "./integration-card.constants";
 import { IntegrationIcon } from "./integration-icon";
 import { IntegrationTypeTags } from "./integration-type-tags";
-import { IntegrationStageTag } from "./integration-version-tag";
+import {
+  IntegrationChangelogLink,
+  IntegrationStageTag,
+  IntegrationVersion,
+} from "./integration-version-tag";
 
 type IntegrationCardProps = {
   name: string;
@@ -27,6 +32,7 @@ type IntegrationCardProps = {
   latestVersion?: string;
   onInstall?: () => void;
   onUpgrade?: () => void;
+  onViewChangelog?: (version: string) => void;
   onRemove?: () => void;
   quickActions?: IntegrationQuickAction[];
   pending?: boolean;
@@ -46,6 +52,7 @@ export function IntegrationCard({
   latestVersion,
   onInstall,
   onUpgrade,
+  onViewChangelog,
   onRemove,
   quickActions,
   pending = false,
@@ -59,7 +66,7 @@ export function IntegrationCard({
         onPress={onInstall}
         isPending={pending}
         isDisabled={!onInstall || pending || isDisabled}
-        className="shrink-0 self-start"
+        className="shrink-0"
       >
         Install
       </Button>
@@ -72,9 +79,9 @@ export function IntegrationCard({
         isPending={pending}
         isDisabled={!onUpgrade || pending || isDisabled}
         aria-label={`Update ${displayName} to ${latestVersion}`}
-        className="min-w-0 self-start [&>span:last-child]:min-w-0 [&>span:last-child]:truncate"
+        className="min-w-0 [&>span:last-child]:min-w-0 [&>span:last-child]:truncate"
       >
-        Update to {latestVersion}
+        {latestVersion}
       </Button>
     ) : undefined;
 
@@ -115,16 +122,32 @@ export function IntegrationCard({
                 Installed
               </Typography>
             )}
-            <Typography as="span" size="xs" monospace className="text-tertiary">
-              {version}
-            </Typography>
+            <IntegrationVersion
+              version={version}
+              onViewChangelog={onViewChangelog}
+            />
             {stage !== "stable" && <IntegrationStageTag stage={stage} />}
           </span>
         </span>
-        {!detailHref && primaryAction}
+        {!detailHref && primaryAction && (
+          <div className="flex min-w-0 flex-col items-end gap-1 self-start">
+            {primaryAction}
+            {/* The link has no background: its text lines up with the button. */}
+            {latestVersion && onViewChangelog && (
+              <span className="-mr-1.5">
+                <IntegrationChangelogLink
+                  onPress={() => onViewChangelog(latestVersion)}
+                >
+                  What's new
+                </IntegrationChangelogLink>
+              </span>
+            )}
+          </div>
+        )}
         <IntegrationActionsMenu
           displayName={displayName}
           version={version}
+          onViewChangelog={status === "installed" ? onViewChangelog : undefined}
           onRemove={onRemove}
           quickActions={quickActions}
           pending={pending}
@@ -136,7 +159,10 @@ export function IntegrationCard({
       <Typography size="sm" className="text-secondary line-clamp-2 min-h-10">
         {description}
       </Typography>
-      <IntegrationTypeTags types={types} />
+      {/* Cards of a row share its height: the tags stay at the bottom. */}
+      <div className={clsx(!detailHref && "mt-auto")}>
+        <IntegrationTypeTags types={types} />
+      </div>
       {detailHref && (
         <div className="mt-auto grid grid-cols-2 gap-2">
           <Button

@@ -19,6 +19,7 @@ import {
   integrationListQueryOptions,
 } from "./integration-catalog";
 import { IntegrationIcon } from "./integration-icon";
+import { IntegrationChangelogLink } from "./integration-version-tag";
 
 const MAX_UPDATES = 100;
 
@@ -62,6 +63,7 @@ type ReviewUpdatesModalProps<
   catalog: IntegrationCatalog<T, Type, Status>;
   upgradableStatus: Status;
   onUpdate: (integration: T) => Promise<void>;
+  onViewChangelog?: (integration: T) => void;
   onClose: () => void;
 };
 
@@ -73,6 +75,7 @@ export function ReviewUpdatesModal<
   catalog,
   upgradableStatus,
   onUpdate,
+  onViewChangelog,
   search,
   types,
   onClose,
@@ -194,6 +197,9 @@ export function ReviewUpdatesModal<
                     key={integration.id}
                     integration={integration}
                     detailHref={catalog.detailHref?.(integration)}
+                    onViewChangelog={
+                      onViewChangelog && (() => onViewChangelog(integration))
+                    }
                     isSelected={selected.has(integration.id)}
                     onToggle={(isSelected) =>
                       toggle(integration.id, isSelected)
@@ -257,6 +263,7 @@ export function ReviewUpdatesModal<
 type UpdateRowProps = {
   integration: IntegrationCatalogItem;
   detailHref: LinkProps["href"] | undefined;
+  onViewChangelog?: () => void;
   isSelected: boolean;
   onToggle: (isSelected: boolean) => void;
   isLocked: boolean;
@@ -266,6 +273,7 @@ type UpdateRowProps = {
 function UpdateRow({
   integration,
   detailHref,
+  onViewChangelog,
   isSelected,
   onToggle,
   isLocked,
@@ -306,6 +314,11 @@ function UpdateRow({
           <span className="text-primary">{integration.latest_version}</span>
         </Typography>
         <UpdateStatus state={state} />
+        {onViewChangelog && (
+          <IntegrationChangelogLink onPress={onViewChangelog}>
+            What's new
+          </IntegrationChangelogLink>
+        )}
         {detailHref && (
           <Link
             href={detailHref}

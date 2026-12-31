@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { PropsWithChildren } from "react";
+import { ComponentProps, PropsWithChildren } from "react";
 import { Link, LinkProps } from "react-aria-components";
 import {
   OverflowList,
@@ -19,7 +19,12 @@ type TagProps = PropsWithChildren<{
   className?: string;
   href?: LinkProps["href"];
   onPress?: LinkProps["onPress"];
-}>;
+}> &
+  // The ref and props a wrapper such as Tooltip adds to a pressable tag.
+  Omit<
+    ComponentProps<typeof Link>,
+    "children" | "className" | "style" | "href" | "onPress"
+  >;
 
 export function Tag({
   variant = "default",
@@ -31,10 +36,11 @@ export function Tag({
   className,
   href,
   onPress,
+  ...props
 }: TagProps) {
   const isInteractive = href !== undefined || onPress !== undefined;
   const Element = isInteractive ? Link : "div";
-  const linkProps = isInteractive ? { href, onPress } : {};
+  const linkProps = isInteractive ? { ...props, href, onPress } : {};
 
   return (
     <Element

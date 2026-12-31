@@ -16,6 +16,7 @@ type IntegrationActionsMenuProps = {
   detailHref?: LinkProps["href"];
   latestVersion?: string;
   onUpgrade?: () => void;
+  onViewChangelog?: (version: string) => void;
   onRemove?: () => void;
   quickActions?: IntegrationQuickAction[];
   pending?: boolean;
@@ -33,6 +34,7 @@ export function IntegrationActionsMenu({
   detailHref,
   latestVersion,
   onUpgrade,
+  onViewChangelog,
   onRemove,
   quickActions = [],
   pending = false,
@@ -44,7 +46,13 @@ export function IntegrationActionsMenu({
 }: IntegrationActionsMenuProps) {
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false);
 
-  if (!latestVersion && !detailHref && !onRemove && quickActions.length === 0) {
+  if (
+    !latestVersion &&
+    !detailHref &&
+    !onViewChangelog &&
+    !onRemove &&
+    quickActions.length === 0
+  ) {
     return reserveSpace ? (
       <IconButton
         icon="ellipsis-vertical"
@@ -83,6 +91,13 @@ export function IntegrationActionsMenu({
                 href={href}
               />
             ))}
+            {onViewChangelog && (
+              <Menu.Item
+                label={`View ${version} changelog`}
+                leftIcon="clock-rotate-left"
+                onAction={() => onViewChangelog(version)}
+              />
+            )}
             {detailHref && (
               <Menu.Item
                 label="Read documentation"

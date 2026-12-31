@@ -6,7 +6,10 @@ import {
   IntegrationQuickAction,
 } from "./integration-actions-menu";
 import { IntegrationIcon } from "./integration-icon";
-import { IntegrationStageTag } from "./integration-version-tag";
+import {
+  IntegrationStageTag,
+  IntegrationVersion,
+} from "./integration-version-tag";
 
 type IntegrationTileProps = {
   name: string;
@@ -18,6 +21,7 @@ type IntegrationTileProps = {
   detailHref?: LinkProps["href"];
   latestVersion?: string;
   onUpgrade?: () => void;
+  onViewChangelog?: (version: string) => void;
   onRemove?: () => void;
   quickActions?: IntegrationQuickAction[];
   pending?: boolean;
@@ -34,6 +38,7 @@ export function IntegrationTile({
   detailHref,
   latestVersion,
   onUpgrade,
+  onViewChangelog,
   onRemove,
   quickActions,
   pending = false,
@@ -69,14 +74,10 @@ export function IntegrationTile({
           {!isBuiltIn && (
             <Icon type="check" size="xs" className="text-success shrink-0" />
           )}
-          <Typography
-            as="span"
-            size="xs"
-            monospace
-            className="text-tertiary truncate"
-          >
-            {version}
-          </Typography>
+          <IntegrationVersion
+            version={version}
+            onViewChangelog={onViewChangelog}
+          />
           {stage !== "stable" && <IntegrationStageTag stage={stage} />}
         </span>
       </span>
@@ -109,6 +110,7 @@ export function IntegrationTile({
         detailHref={detailHref}
         latestVersion={latestVersion}
         onUpgrade={onUpgrade}
+        onViewChangelog={onViewChangelog}
         onRemove={onRemove}
         quickActions={quickActions}
         pending={pending}
