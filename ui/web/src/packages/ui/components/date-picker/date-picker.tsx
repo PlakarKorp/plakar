@@ -117,7 +117,9 @@ export function DatePicker<T extends DateValue>({
         </Typography>
       </Group>
 
-      {supportText && <FieldSupportText>{supportText}</FieldSupportText>}
+      {supportText && (
+        <FieldSupportText slot="description">{supportText}</FieldSupportText>
+      )}
 
       <Popover
         offset={4}

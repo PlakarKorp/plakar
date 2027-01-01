@@ -54,7 +54,9 @@ export function RadioGroup({
       ) : (
         <>{children}</>
       )}
-      {supportText && <FieldSupportText>{supportText}</FieldSupportText>}
+      {supportText && (
+        <FieldSupportText slot="description">{supportText}</FieldSupportText>
+      )}
     </AriaRadioGroup>
   );
 }

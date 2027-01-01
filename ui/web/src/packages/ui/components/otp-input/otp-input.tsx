@@ -2,7 +2,6 @@ import clsx from "clsx";
 import { useState } from "react";
 import {
   Input as AriaInput,
-  Text,
   TextField,
   TextFieldProps,
 } from "react-aria-components";
@@ -111,9 +110,7 @@ export function OTPInput({
       </div>
 
       {supportText && (
-        <Text slot="description" elementType="div">
-          <FieldSupportText>{supportText}</FieldSupportText>
-        </Text>
+        <FieldSupportText slot="description">{supportText}</FieldSupportText>
       )}
     </TextField>
   );

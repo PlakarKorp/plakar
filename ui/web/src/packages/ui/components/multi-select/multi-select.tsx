@@ -122,7 +122,9 @@ function MultiSelectRoot({
         </div>
       </div>
 
-      {supportText && <FieldSupportText>{supportText}</FieldSupportText>}
+      {supportText && (
+        <FieldSupportText slot="description">{supportText}</FieldSupportText>
+      )}
 
       <Popover
         triggerRef={triggerRef}

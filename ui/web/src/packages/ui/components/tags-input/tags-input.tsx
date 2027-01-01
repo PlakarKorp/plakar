@@ -114,7 +114,9 @@ export function TagsInput({
         />
       </Typography>
 
-      {supportText && <FieldSupportText>{supportText}</FieldSupportText>}
+      {supportText && (
+        <FieldSupportText slot="description">{supportText}</FieldSupportText>
+      )}
     </TextField>
   );
 }

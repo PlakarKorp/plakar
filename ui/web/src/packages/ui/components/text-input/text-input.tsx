@@ -81,7 +81,9 @@ export function TextInput({
           isReadOnly={props.isReadOnly}
         />
 
-        {supportText && <FieldSupportText>{supportText}</FieldSupportText>}
+        {supportText && (
+          <FieldSupportText slot="description">{supportText}</FieldSupportText>
+        )}
       </div>
     </TextField>
   );
