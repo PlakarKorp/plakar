@@ -60,7 +60,11 @@ export function TextArea({
             )}
           />
 
-          {supportText && <FieldSupportText>{supportText}</FieldSupportText>}
+          {supportText && (
+            <FieldSupportText slot="description">
+              {supportText}
+            </FieldSupportText>
+          )}
         </div>
       </TextField>
 

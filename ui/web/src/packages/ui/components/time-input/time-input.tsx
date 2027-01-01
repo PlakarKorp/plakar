@@ -66,7 +66,9 @@ export function TimeInput<T extends TimeValue>({
         </DateInput>
       </Typography>
 
-      {supportText && <FieldSupportText>{supportText}</FieldSupportText>}
+      {supportText && (
+        <FieldSupportText slot="description">{supportText}</FieldSupportText>
+      )}
     </AriaTimeField>
   );
 }

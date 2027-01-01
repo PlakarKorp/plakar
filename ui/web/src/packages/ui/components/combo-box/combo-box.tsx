@@ -77,7 +77,9 @@ function ComboBoxRoot({
         </Button>
       </Typography>
 
-      {supportText && <FieldSupportText>{supportText}</FieldSupportText>}
+      {supportText && (
+        <FieldSupportText slot="description">{supportText}</FieldSupportText>
+      )}
 
       <Popover
         offset={4}

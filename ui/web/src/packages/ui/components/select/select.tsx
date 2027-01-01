@@ -253,7 +253,11 @@ function SelectRoot({
         </div>
 
         {supportText && (
-          <FieldSupportText className={supportTextClassName}>
+          <FieldSupportText
+            // The trigger description already holds the field's description slot.
+            slot={triggerDescription ? undefined : "description"}
+            className={supportTextClassName}
+          >
             {supportText}
           </FieldSupportText>
         )}
